@@ -104,6 +104,7 @@ const App = {
     $('#boot').hidden = true; $('#auth-root').hidden = true; $('#auth-root').innerHTML = ''; $('#app').hidden = false;
     try { if (localStorage.getItem('sigma_sb') === '1') document.body.classList.add('sb-collapsed'); } catch (e) { }
     this.renderSidebar(); this.renderTopbar(); this.renderBottom();
+    if (!$('#app-foot')) $('#view').insertAdjacentHTML('afterend', kreditHtml('app-foot').replace('class="app-foot"', 'class="app-foot" id="app-foot"'));
     if (!location.hash || /^#\/?(login|daftar)?$/.test(location.hash)) location.hash = '#/' + ruteAwal();
     this.disentuh = false;
     if (!this._pantau) { this._pantau = true; ['pointerdown', 'keydown'].forEach(ev => $('#app').addEventListener(ev, () => { this.disentuh = true; }, { passive: true })); }
@@ -213,7 +214,7 @@ const App = {
     });
     $('#sidebar').innerHTML = `
       <div class="sb-brand"><div class="sb-logo">${p.logo_data ? `<img src="${p.logo_data}" alt="">` : ic('graduation-cap', 'ic-lg')}</div>
-        <div style="min-width:0"><div class="sb-name">SIGMA ISTIQOMAH</div><div class="sb-sub">${esc(p.nama_sekolah)}</div></div></div>
+        <div style="min-width:0"><div class="sb-name">SIGMA ISTIQOMAH</div><div class="sb-kep">${esc(APP_KEPANJANGAN)}</div><div class="sb-sub">${esc(p.nama_sekolah)}</div></div></div>
       <nav class="sb-nav">${nav}</nav>
       <div class="sb-foot">
         <button class="sb-item" id="sb-collapse" title="Ciutkan menu">${ic('chevron-left', 'ic-collapse')}<span>Ciutkan</span></button>

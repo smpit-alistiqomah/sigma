@@ -1,3 +1,9 @@
+// Identitas aplikasi — tampil di halaman login, pendaftaran, sidebar, dan kaki halaman
+const APP_KEPANJANGAN = 'Sistem Informasi Guru & Monitoring Akademik';
+const APP_PEMBUAT = 'Lukman Nurhakim';
+function kreditHtml(kelas) {
+  return `<div class="${kelas}"><span><b>SIGMA ISTIQOMAH</b> — ${esc(APP_KEPANJANGAN)}</span><span>Dikembangkan oleh <b>${esc(APP_PEMBUAT)}</b> · © ${new Date().getFullYear()}</span></div>`;
+}
 // =====================================================================
 //  HALAMAN MASUK, DAFTAR GURU, LUPA KATA SANDI + editor jadwal bersama
 // =====================================================================
@@ -75,7 +81,7 @@ const Auth = {
       <div class="auth">
         <section class="auth-left">
           <div class="auth-brand"><div class="auth-logo">${info && info.logo_data ? `<img src="${info.logo_data}" alt="Logo">` : ic('graduation-cap')}</div>
-            <div><h1>SIGMA ISTIQOMAH</h1><p>${esc(sekolah)}</p></div></div>
+            <div><h1>SIGMA ISTIQOMAH</h1><p class="auth-kep">${esc(APP_KEPANJANGAN)}</p><p>${esc(sekolah)}</p></div></div>
           <div class="auth-copy">
             <span class="banner-chip">${ic('badge-check', 'ic-sm')} Portal Akademik Terpadu</span>
             <h2>Pantau perkembangan siswa, adil dan terukur</h2>
@@ -86,6 +92,8 @@ const Auth = {
         </section>
         <section class="auth-right">
           <form class="auth-form" id="f-login" novalidate>
+            <div class="auth-mbrand"><div class="sb-logo">${info && info.logo_data ? `<img src="${info.logo_data}" alt="">` : ic('graduation-cap', 'ic-lg')}</div>
+              <div><b>SIGMA ISTIQOMAH</b><span>${esc(APP_KEPANJANGAN)}</span><small>${esc(sekolah)}</small></div></div>
             <h2>Masuk ke Akun Anda</h2>
             <p>Masukkan email dan kata sandi Anda untuk melanjutkan ke dashboard.</p>
             ${!info ? `<div class="alert">${ic('wifi-off')} <span>Server belum bisa dihubungi. Periksa koneksi internet atau URL <code>GAS_URL</code> di js/config.js.</span></div>` : ''}
@@ -96,6 +104,7 @@ const Auth = {
             <button class="btn btn-primary btn-lg btn-block" id="l-btn" type="submit">Masuk</button>
             <div class="auth-alt">Belum punya akun? &nbsp;<a href="#/daftar">Daftar</a></div>
             ${IS_DEMO ? `<div class="demo-accounts"><b>${ic('flask-conical', 'ic-sm')} Mode Demo — coba masuk sebagai:</b><div class="flex flex-wrap">${[['Guru (Bu Siti Aminah)', 'siti.aminah@demo.sch.id'], ['Kurikulum (Bu Rahma)', 'kurikulum@demo.sch.id']].map(a => `<button type="button" class="btn btn-outline btn-sm" data-demo="${a[1]}">${a[0]}</button>`).join('')}</div><div class="muted" style="font-size:12.5px;margin-top:8px">Kata sandi demo: <b>demo1234</b></div></div>` : ''}
+            ${kreditHtml('auth-credit')}
           </form>
         </section>
       </div>`;
@@ -141,7 +150,7 @@ const Auth = {
     $('#auth-root').innerHTML = `
       <div class="reg-page">
         <div class="reg-head"><div class="sb-logo">${info.logo_data ? `<img src="${info.logo_data}" alt="">` : ic('graduation-cap', 'ic-lg')}</div>
-          <h1>SIGMA ISTIQOMAH</h1><p>Pendaftaran Akun Guru · ${esc(info.nama_sekolah)}</p></div>
+          <h1>SIGMA ISTIQOMAH</h1><p class="reg-kep">${esc(APP_KEPANJANGAN)}</p><p>Pendaftaran Akun Guru · ${esc(info.nama_sekolah)}</p></div>
         <form class="reg-card" id="f-reg" novalidate>
           <div class="stepper" id="r-steps"></div>
           <div class="step-bar"><i id="r-bar" style="width:33%"></i></div>
@@ -173,6 +182,7 @@ const Auth = {
             <button type="submit" class="btn btn-primary btn-lg" id="r-btn">Daftar &amp; Masuk ${ic('arrow-right', 'ic-sm')}</button>
           </div>
         </form>
+        ${kreditHtml('auth-credit reg-credit')}
       </div>`;
     const el = id => $('#' + id);
     const kekuatan = p => { let s = 0; if (p.length >= 8) s++; if (/[A-Za-z]/.test(p) && /\d/.test(p)) s++; if (p.length >= 12) s++; if (/[^A-Za-z0-9]/.test(p) || /[A-Z]/.test(p) && /[a-z]/.test(p)) s++; return p ? Math.max(1, s) : 0; };
