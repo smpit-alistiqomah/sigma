@@ -214,7 +214,7 @@ const App = {
     });
     $('#sidebar').innerHTML = `
       <div class="sb-brand"><div class="sb-logo">${p.logo_data ? `<img src="${p.logo_data}" alt="">` : ic('graduation-cap', 'ic-lg')}</div>
-        <div style="min-width:0"><div class="sb-name">SIGMA ISTIQOMAH</div><div class="sb-kep">${esc(APP_KEPANJANGAN)}</div><div class="sb-sub">${esc(p.nama_sekolah)}</div></div></div>
+        <div style="min-width:0"><div class="sb-name">SIGMA ISTIQOMAH</div><div class="sb-kep">${esc(APP_KEPANJANGAN)}</div></div></div>
       <nav class="sb-nav">${nav}</nav>
       <div class="sb-foot">
         <button class="sb-item" id="sb-collapse" title="Ciutkan menu">${ic('chevron-left', 'ic-collapse')}<span>Ciutkan</span></button>

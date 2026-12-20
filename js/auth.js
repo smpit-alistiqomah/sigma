@@ -81,7 +81,7 @@ const Auth = {
       <div class="auth">
         <section class="auth-left">
           <div class="auth-brand"><div class="auth-logo">${info && info.logo_data ? `<img src="${info.logo_data}" alt="Logo">` : ic('graduation-cap')}</div>
-            <div><h1>SIGMA ISTIQOMAH</h1><p class="auth-kep">${esc(APP_KEPANJANGAN)}</p><p>${esc(sekolah)}</p></div></div>
+            <div><h1>SIGMA ISTIQOMAH</h1><p class="auth-kep">${esc(APP_KEPANJANGAN)}</p></div></div>
           <div class="auth-copy">
             <span class="banner-chip">${ic('badge-check', 'ic-sm')} Portal Akademik Terpadu</span>
             <h2>Pantau perkembangan siswa, adil dan terukur</h2>
@@ -93,7 +93,7 @@ const Auth = {
         <section class="auth-right">
           <form class="auth-form" id="f-login" novalidate>
             <div class="auth-mbrand"><div class="sb-logo">${info && info.logo_data ? `<img src="${info.logo_data}" alt="">` : ic('graduation-cap', 'ic-lg')}</div>
-              <div><b>SIGMA ISTIQOMAH</b><span>${esc(APP_KEPANJANGAN)}</span><small>${esc(sekolah)}</small></div></div>
+              <div><b>SIGMA ISTIQOMAH</b><span>${esc(APP_KEPANJANGAN)}</span></div></div>
             <h2>Masuk ke Akun Anda</h2>
             <p>Masukkan email dan kata sandi Anda untuk melanjutkan ke dashboard.</p>
             ${!info ? `<div class="alert">${ic('wifi-off')} <span>Server belum bisa dihubungi. Periksa koneksi internet atau URL <code>GAS_URL</code> di js/config.js.</span></div>` : ''}
