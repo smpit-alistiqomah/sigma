@@ -4,6 +4,73 @@
 var PAGES = window.PAGES || (window.PAGES = {});
 const JENIS = { TUGAS: 'Tugas', UH: 'Ulangan Harian', UTS: 'UTS', UAS: 'UAS' };
 
+// ---------------------------------------------------------------- SAPAAN & PENYEMANGAT
+// Sapaan mengikuti jam (WIB); kalimat penyemangat berganti setiap hari & berbeda tiap pengguna.
+function jamWIB() {
+  try { return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hourCycle: 'h23' }).format(new Date())) % 24; }
+  catch (e) { return new Date().getHours(); }
+}
+function sapaanWaktu() {
+  const j = jamWIB();
+  if (j >= 3 && j < 11) return { salam: 'Selamat pagi', ikon: '🌤️' };
+  if (j >= 11 && j < 15) return { salam: 'Selamat siang', ikon: '☀️' };
+  if (j >= 15 && j < 18) return { salam: 'Selamat sore', ikon: '🌇' };
+  return { salam: 'Selamat malam', ikon: '🌙' };
+}
+const SEMANGAT_GURU = [
+  'Mengajar dengan sabar hari ini, menuai generasi hebat esok hari.',
+  'Setiap nilai yang Anda catat adalah jejak perjalanan belajar seorang anak. Terima kasih telah mencatatnya dengan adil.',
+  'Guru yang istiqomah melahirkan murid yang tangguh. Semangat mengajar hari ini!',
+  'Ilmu yang diajarkan dengan ikhlas akan terus mengalir pahalanya. Barakallahu fiikum.',
+  'Tidak ada murid yang tertinggal selama ada guru yang peduli.',
+  'Senyum dan sapaan hangat Anda bisa menjadi alasan seorang murid bersemangat belajar hari ini.',
+  'Kemajuan kecil di setiap pertemuan tetaplah kemajuan. Rayakan setiap langkah murid Anda.',
+  'Jurnal yang rapi hari ini memudahkan evaluasi esok hari. Terima kasih atas ketelitian Anda.',
+  'Mendidik adalah ibadah yang panjang. Nikmati setiap prosesnya.',
+  'Remedial bukan hukuman, melainkan kesempatan kedua untuk tumbuh.',
+  'Satu murid yang merasa dipercaya bisa melampaui target yang kita bayangkan.',
+  'Setiap kelas punya ceritanya sendiri. Semoga hari ini penuh cerita baik.',
+  'Sebaik-baik manusia adalah yang paling bermanfaat bagi sesamanya, dan mengajar adalah salah satu jalannya.',
+  'Lelah Anda hari ini adalah investasi untuk masa depan murid-murid kita.',
+  'Data yang lengkap membantu kita melihat siapa yang perlu dibantu lebih dulu.',
+  'Konsistensi kecil setiap hari lebih berarti daripada usaha besar yang sesekali.',
+  'Terima kasih telah hadir untuk murid-murid hari ini. Kehadiran Anda sangat berarti.',
+  'Ajarkan dengan hati, nilai dengan adil, doakan dengan tulus.',
+  'Murid yang hari ini kesulitan bisa jadi yang paling bersinar esok hari, berkat kesabaran Anda.',
+  'Semoga setiap ilmu yang dibagikan hari ini menjadi amal jariyah yang tak terputus.'
+];
+const SEMANGAT_KURIKULUM = [
+  'Terima kasih telah menjaga mutu pembelajaran tetap terarah dan terukur.',
+  'Data yang rapi hari ini adalah dasar keputusan yang bijak esok hari.',
+  'Di balik setiap guru yang bersemangat, ada pendampingan kurikulum yang peduli.',
+  'Pantau dengan teliti, dampingi dengan hangat. Semangat memimpin pembelajaran!',
+  'Setiap pengajuan yang ditindaklanjuti tepat waktu meringankan langkah para guru.',
+  'Kurikulum yang istiqomah melahirkan sekolah yang terus bertumbuh.',
+  'Satu apresiasi kecil untuk guru bisa menjadi energi besar di dalam kelas.',
+  'Evaluasi bukan untuk mencari kesalahan, tetapi untuk menemukan jalan perbaikan.',
+  'Kelengkapan data hari ini meringankan laporan akhir semester nanti.',
+  'Semoga setiap kebijakan yang diambil membawa keberkahan bagi seluruh warga sekolah.',
+  'Tim yang solid lahir dari komunikasi yang baik. Semangat berkolaborasi hari ini!',
+  'Terima kasih telah memastikan setiap murid mendapat penilaian yang adil.'
+];
+function kalimatSemangat(untukKurikulum) {
+  const j = jamWIB(), tgl = S.today || hariIniWIB(), hari = new Date(tgl + 'T00:00:00').getDay();
+  const sekolah = String((S.boot && S.boot.pengaturan && S.boot.pengaturan.hari_sekolah) || '1,2,3,4,5').split(',').map(Number);
+  if (j >= 21 || j < 3) return 'Sudah larut malam. Jangan lupa beristirahat agar esok kembali segar.';
+  if (sekolah.indexOf(hari) < 0) return 'Selamat menikmati hari libur. Luangkan waktu untuk istirahat dan keluarga, pekan depan kita lanjutkan bersama.';
+  if (hari === 5) return 'Jumat berkah! Semoga setiap ilmu dan ikhtiar hari ini dibalas dengan kebaikan yang berlipat.';
+  if (hari === 1 && j < 12) return 'Awal pekan yang baru. Mari mulai dengan niat yang lurus dan semangat yang penuh.';
+  const list = untukKurikulum ? SEMANGAT_KURIKULUM : SEMANGAT_GURU;
+  const id = String((S.user && S.user.user_id) || ''); let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 9973;
+  return list[(Math.floor(Date.parse(tgl) / 864e5) + h) % list.length];
+}
+function sapaanHtml(untukKurikulum) {
+  const w = sapaanWaktu();
+  return { judul: `${w.salam}, ${esc(sapaan(S.user))} ${w.ikon}`,
+    semangat: `<p style="margin-top:10px;color:var(--lime-bright);font-style:italic;font-weight:500;font-size:14.5px;max-width:720px">“${esc(kalimatSemangat(untukKurikulum))}”</p>` };
+}
+
 // ---------------------------------------------------------------- BERANDA
 PAGES.beranda = {
   title: 'Beranda',
@@ -12,7 +79,7 @@ PAGES.beranda = {
     const st = { ta_id: ta ? ta.ta_id : '', kelas_id: '', mapel_id: '', dari: '', sampai: '' };
     v.innerHTML = `
       <section class="banner">
-        <div><h1>Halo, ${esc(sapaan(S.user))} 👋</h1><p>${hariTanggal(S.today)} · ${esc(taLabel(ta))}</p></div>
+        <div><h1>${sapaanHtml(false).judul}</h1><p>${hariTanggal(S.today)} · ${esc(taLabel(ta))}</p>${sapaanHtml(false).semangat}</div>
         <div class="banner-actions"><a class="btn btn-primary" href="#/jurnal">${ic('book-open', 'ic-sm')} Isi Jurnal</a><a class="btn btn-outline-light" href="#/nilai">${ic('notebook-pen', 'ic-sm')} Input Nilai</a></div>
       </section>
       ${pairs.length ? `<div class="card mb"><div class="filter-card">

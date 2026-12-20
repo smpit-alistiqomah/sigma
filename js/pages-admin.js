@@ -10,7 +10,7 @@ PAGES.dashboard = {
   async render(v, p, ctx) {
     const ta = S.boot.ta_aktif, st = { ta_id: ta ? ta.ta_id : '', tingkat: '', mapel_id: '' };
     v.innerHTML = `
-      <section class="banner"><div><h1>Halo, ${esc(sapaan(S.user))} 👋</h1><p>Pantau kelengkapan nilai, jurnal mengajar harian, dan progres akademik ${esc(S.boot.pengaturan.nama_sekolah)} secara real-time.</p></div>
+      <section class="banner"><div><h1>${sapaanHtml(true).judul}</h1><p>Pantau kelengkapan nilai, jurnal mengajar harian, dan progres akademik ${esc(S.boot.pengaturan.nama_sekolah)} secara real-time.</p>${sapaanHtml(true).semangat}</div>
         <div class="banner-actions"><a class="btn btn-primary" href="#/siswa?impor=1">${ic('file-up', 'ic-sm')} Impor Siswa</a><button class="btn btn-outline-light" id="d-jurnal">${ic('book-open', 'ic-sm')} Pantau Jurnal</button></div></section>
       <div class="card mb" style="padding:16px 20px"><div class="flex flex-wrap" style="gap:12px"><span class="muted flex">${ic('filter', 'ic-sm')} Filter:</span>
         <select class="select" id="d-ta" style="width:auto;min-width:200px">${opts(S.boot.ta_list, 'ta_id', t => `Tahun Ajaran ${t.tahun_ajaran} (${t.semester})`, st.ta_id)}</select>
