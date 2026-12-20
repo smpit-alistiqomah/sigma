@@ -427,7 +427,7 @@ PAGES.kehadiran = {
 };
 
 // ---------------------------------------------------------------- BOBOT NILAI
-const KOMP = [['b_tugas', 'Tugas', '#22C55E'], ['b_uh', 'Ulangan Harian', '#ACF847'], ['b_uts', 'UTS', '#3B82F6'], ['b_uas', 'UAS', '#F59E0B'], ['b_hadir', 'Kehadiran', '#3D5A47']];
+const KOMP = [['b_tugas', 'Tugas', '#22C55E'], ['b_uh', 'Ulangan Harian', '#9BBF5A'], ['b_uts', 'UTS', '#3B82F6'], ['b_uas', 'UAS', '#F59E0B'], ['b_hadir', 'Kehadiran', '#2F4A1C']];
 PAGES.bobot = {
   title: 'Atur Bobot Nilai',
   async render(v, p, ctx) {
@@ -553,7 +553,7 @@ PAGES.perkembangan = {
     hbarMateri($('#pk-hbar'), mat.map(x => x.n), mat.map(x => x.v), d.kkm);
     const rem = mat.filter(x => x.v < d.kkm).length;
     $('#pk-rem').innerHTML = rem ? badge(rem + ' Perlu Remedial', 'b-danger') : badge('Semua tuntas', 'b-success');
-    $$('#pk-body [data-hs]').forEach(tr => tr.style.background = tr.dataset.hs === st.siswa_id ? '#F7FEE7' : '');
+    $$('#pk-body [data-hs]').forEach(tr => tr.style.background = tr.dataset.hs === st.siswa_id ? '#FEF8EC' : '');
     this.tabel();
   },
   statusNilai(v, kkm) { return v === null || v === undefined ? '-' : v < kkm ? 'Di Bawah KKM' : v < kkm + 3 ? 'Perlu Perhatian' : 'Tuntas'; },

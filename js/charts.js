@@ -1,13 +1,13 @@
 // =====================================================================
 //  GRAFIK (Chart.js) — gaya sesuai design system
 // =====================================================================
-const CH = { lime: '#ACF847', limeDeep: '#84CC16', forest: '#1F3D2B', red: '#EF4444', green: '#22C55E', blue: '#3B82F6', amber: '#F59E0B', grid: '#EEF1EE', text: '#6B7A70' };
+const CH = { lime: '#9BBF5A', limeDeep: '#5E8A2E', forest: '#2F4A1C', red: '#EF4444', green: '#22C55E', blue: '#3B82F6', amber: '#F59E0B', grid: '#EEF0E8', text: '#6D7562' };
 if (window.Chart) {
   Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
   Chart.defaults.font.size = 12;
   Chart.defaults.color = CH.text;
   Chart.defaults.plugins.legend.display = false;
-  Chart.defaults.plugins.tooltip.backgroundColor = '#1A2E22';
+  Chart.defaults.plugins.tooltip.backgroundColor = '#22301A';
   Chart.defaults.plugins.tooltip.padding = 10;
   Chart.defaults.plugins.tooltip.cornerRadius = 8;
   Chart.defaults.plugins.tooltip.titleFont = { weight: '600' };
@@ -48,7 +48,7 @@ function barKelas(canvas, labels, values, kkm, o = {}) {
 function lineTren(canvas, labels, values, kkm, o = {}) {
   return chartOn(canvas, {
     type: 'line',
-    data: { labels, datasets: [{ data: values, borderColor: CH.limeDeep, backgroundColor: 'rgba(172,248,71,.16)', fill: true, tension: .15, spanGaps: true, pointRadius: 5, pointHoverRadius: 7, pointBackgroundColor: CH.forest, pointBorderColor: CH.limeDeep, pointBorderWidth: 2, borderWidth: 2.5 }] },
+    data: { labels, datasets: [{ data: values, borderColor: CH.limeDeep, backgroundColor: 'rgba(155,191,90,.18)', fill: true, tension: .15, spanGaps: true, pointRadius: 5, pointHoverRadius: 7, pointBackgroundColor: CH.forest, pointBorderColor: CH.limeDeep, pointBorderWidth: 2, borderWidth: 2.5 }] },
     options: {
       animation: o.animation === false ? false : undefined,
       scales: { y: Object.assign(skalaNilai(o.min !== undefined ? o.min : 40), { ticks: { stepSize: 10 } }), x: { grid: { display: false }, border: { display: false } } },
@@ -62,7 +62,7 @@ function hbarMateri(canvas, labels, values, kkm, o = {}) {
     data: { labels, datasets: [{ data: values, borderRadius: 6, maxBarThickness: 26, backgroundColor: values.map(v => v !== null && v < kkm ? CH.red : CH.limeDeep) }] },
     options: {
       indexAxis: 'y', animation: o.animation === false ? false : undefined,
-      scales: { x: Object.assign(skalaNilai(0), { ticks: { stepSize: 20 } }), y: { grid: { display: false }, border: { display: false }, ticks: { color: '#1A2E22', font: { size: 12 } } } },
+      scales: { x: Object.assign(skalaNilai(0), { ticks: { stepSize: 20 } }), y: { grid: { display: false }, border: { display: false }, ticks: { color: '#22301A', font: { size: 12 } } } },
       plugins: { kkmLine: { value: kkm }, tooltip: { callbacks: { label: c => ' Rata-rata: ' + fmt(c.raw) } } }
     }
   });
@@ -70,7 +70,7 @@ function hbarMateri(canvas, labels, values, kkm, o = {}) {
 function donut(canvas, values, colors, labels) {
   return chartOn(canvas, {
     type: 'doughnut',
-    data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 3, borderColor: '#F2F4F2', hoverOffset: 4 }] },
+    data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 3, borderColor: '#F1F2EB', hoverOffset: 4 }] },
     options: { cutout: '64%', plugins: { tooltip: { callbacks: { label: c => ` ${c.label}: ${c.raw}%` } } } }
   });
 }
