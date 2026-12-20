@@ -335,7 +335,7 @@ PAGES.jurnal = {
       const btn = e.currentTarget; setBusy(btn, true, 'Menyimpan…');
       const r = await api('jurnal.simpan', f);
       setBusy(btn, false); toast(r.message, r.success ? 'success' : 'error');
-      if (r.success) { st.ubah = false; this.reset(true); this.form(); this.muatRekap(); }
+      if (r.success) { st.ubah = false; this.reset(true); this.form(); if (r.data && r.data.rekap && r.data.bulan === st.bulan) { st.rekap = r.data.rekap; this.sisi(); if (st.tab === 'riwayat') this.daftar(); } else this.muatRekap(); }
     };
   },
   reset(simpanTanggal) { const f = this.f; Object.assign(f, { grup_id: '', kelas_ids: [], jam_ke: '', materi: '', tujuan: '', kegiatan: '', tidak_hadir: '', kendala: '', tindak_lanjut: '' }); if (!simpanTanggal) f.tanggal = S.today; this.st.ubah = false; },

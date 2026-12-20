@@ -67,11 +67,30 @@ function bolehRute(r) {
 }
 const ruteAwal = () => isAdmin() ? 'dashboard' : 'beranda';
 
+// ---------- Data awal tersimpan di perangkat (aplikasi terbuka instan) ----------
+const BOOT_KEY = 'sigma_boot';
+function hariIniWIB() { try { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(new Date()); } catch (e) { return ''; } }
+function simpanBoot(d) { if (IS_DEMO) return; try { localStorage.setItem(BOOT_KEY, JSON.stringify({ t: Sesi.token, at: Date.now(), d })); } catch (e) { /* penyimpanan penuh — abaikan */ } }
+function ambilBoot() {
+  if (IS_DEMO) return null;
+  try { const o = JSON.parse(localStorage.getItem(BOOT_KEY) || 'null'); if (o && o.t && o.t === Sesi.token && Date.now() - o.at < 8 * 3600e3) return o.d; } catch (e) { }
+  return null;
+}
+function hapusBoot() { try { localStorage.removeItem(BOOT_KEY); } catch (e) { } }
+
 const App = {
-  navTok: 0, guard: null, rute: '',
+  navTok: 0, guard: null, rute: '', disentuh: false,
   async start() {
     if (IS_DEMO) this.tampilBannerDemo();
     if (Sesi.token) {
+      const lama = ambilBoot();
+      if (lama) {
+        // tampilkan langsung dari data tersimpan, lalu perbarui diam-diam dari server
+        const hari = hariIniWIB(); if (hari) lama.today = hari;
+        this.masuk(lama);
+        this.segarkanBoot();
+        return;
+      }
       const r = await api('boot', {}, { silentAuth: true });
       if (r.success) { this.masuk(r.data); return; }
       Sesi.token = '';
@@ -81,20 +100,45 @@ const App = {
   },
   masuk(boot, msg) {
     S.boot = boot; S.user = boot.user; S.today = boot.today;
+    simpanBoot(boot);
     $('#boot').hidden = true; $('#auth-root').hidden = true; $('#auth-root').innerHTML = ''; $('#app').hidden = false;
     try { if (localStorage.getItem('sigma_sb') === '1') document.body.classList.add('sb-collapsed'); } catch (e) { }
     this.renderSidebar(); this.renderTopbar(); this.renderBottom();
     if (!location.hash || /^#\/?(login|daftar)?$/.test(location.hash)) location.hash = '#/' + ruteAwal();
+    this.disentuh = false;
+    if (!this._pantau) { this._pantau = true; ['pointerdown', 'keydown'].forEach(ev => $('#app').addEventListener(ev, () => { this.disentuh = true; }, { passive: true })); }
     this.route();
     if (msg) toast(msg);
-    if (S.user.peran === 'KURIKULUM' && boot.notif.some(n => n.jenis === 'reset') === false && !IS_DEMO) { /* noop */ }
+    clearTimeout(this._tSiap); this._tSiap = setTimeout(() => this.siapkanLayar(), 1500);
+  },
+  async segarkanBoot() {
+    const r = await api('boot', {}, { silentAuth: true });
+    if (!r.success) { if (r.code === 'AUTH') { hapusBoot(); this.sesiBerakhir(r.message); } return; }
+    const beda = JSON.stringify(S.boot) !== JSON.stringify(r.data);
+    simpanBoot(r.data);
+    if (!beda || !S.user) return;
+    S.boot = r.data; S.user = r.data.user; S.today = r.data.today;
+    this.renderSidebar(); this.renderTopbar(); this.renderBottom();
+    if (!this.disentuh && !(this.guard && this.guard())) this.route(true);
+  },
+  // Siapkan data layar yang paling sering dibuka guru (Input Nilai & Jurnal) di latar belakang
+  siapkanLayar() {
+    if (IS_DEMO || !S.boot || !S.user) return;
+    try {
+      if (pairsTulis().length) {
+        const sel = pilihPasangan(pairsLihat());
+        if (sel.kelas_id && sel.mapel_id) apiSiapkan('nilai.lembar', { kelas_id: sel.kelas_id, mapel_id: sel.mapel_id });
+        apiSiapkan('jurnal.bulan', { bulan: S.today.slice(0, 7) });
+      }
+    } catch (e) { /* hanya percepatan */ }
   },
   async muatUlang() {
     const r = await api('boot');
-    if (r.success) { S.boot = r.data; S.user = r.data.user; S.today = r.data.today; this.renderSidebar(); this.renderTopbar(); this.renderBottom(); }
+    if (r.success) { S.boot = r.data; S.user = r.data.user; S.today = r.data.today; simpanBoot(r.data); this.renderSidebar(); this.renderTopbar(); this.renderBottom(); }
     return r;
   },
   sesiBerakhir(msg) {
+    hapusBoot(); bersihkanCacheBaca();
     Sesi.token = ''; S.boot = null; S.user = null;
     $('#app').hidden = true; $('#modal-root').innerHTML = '';
     Auth.tampil('login', msg || 'Sesi Anda berakhir. Silakan masuk kembali.');
@@ -102,6 +146,7 @@ const App = {
   async keluar() {
     if (this.guard && this.guard() && !(await confirmDialog({ title: 'Keluar dari aplikasi?', text: this.guard() }))) return;
     this.guard = null;
+    hapusBoot(); bersihkanCacheBaca();
     Sesi.token = ''; S.boot = null; S.user = null; S.pick = {};
     $('#app').hidden = true; location.hash = '';
     Auth.tampil('login', 'Anda telah keluar.', true);
@@ -158,7 +203,7 @@ const App = {
         <div style="position:relative"><button class="tb-user" id="tb-user">${avatar(u.nama, 'sm')}<span class="tb-user-text"><div class="tb-user-name">${esc(u.nama.replace(/,.*$/, ''))}</div><div class="tb-user-role">${isAdmin() ? 'Admin Kurikulum' : (isWali() ? 'Guru • Wali Kelas ' + u.wali_kelas.map(namaKelas).join(', ') : 'Guru')}</div></span></button></div>
       </div>`;
     $('#tb-burger').onclick = () => document.body.classList.toggle('sb-open');
-    $('#tb-refresh').onclick = async e => { const b = e.currentTarget; b.querySelector('.ic').classList.add('spin'); await this.muatUlang(); this.route(true); setTimeout(() => b.querySelector('.ic') && b.querySelector('.ic').classList.remove('spin'), 400); };
+    $('#tb-refresh').onclick = async e => { const b = e.currentTarget; b.querySelector('.ic').classList.add('spin'); bersihkanCacheBaca(); await this.muatUlang(); this.route(true); setTimeout(() => b.querySelector('.ic') && b.querySelector('.ic').classList.remove('spin'), 400); };
     $('#tb-bell').onclick = e => {
       e.stopPropagation();
       const host = e.currentTarget.parentElement, old = $('.notif-panel', host); if (old) { old.remove(); return; }
