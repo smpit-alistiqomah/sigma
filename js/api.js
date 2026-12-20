@@ -24,14 +24,35 @@ function siapkanDemo() {
 }
 
 // ---------- Cache baca di browser ----------
-// Data layar yang baru dibuka disimpan sebentar di memori: kembali ke layar yang sama terasa instan.
-// Setiap penyimpanan (aksi tulis) membuang seluruh cache ini agar tidak ada data usang.
+// Hanya untuk MENAMPILKAN data lebih cepat. Penyimpanan (nilai, kehadiran, jurnal, dll.) selalu langsung
+// dikirim ke server/Google Sheets seperti biasa — cache ini tidak pernah menyimpan atau mengubah data.
 const AKSI_BACA = new Set(['dash.guru', 'dash.kurikulum', 'nilai.lembar', 'hadir.lembar', 'bobot.list', 'rekap.data', 'progress.data',
-  'laporan.daftar', 'laporan.data', 'jurnal.bulan', 'perwalian.data', 'arsip.cari', 'guru.list', 'pengajuan.list', 'log.list']);
-const CACHE_BACA_MS = 120000;
+  'laporan.daftar', 'laporan.data', 'laporan.pratinjau', 'jurnal.bulan', 'perwalian.data', 'arsip.cari', 'guru.list', 'pengajuan.list', 'log.list']);
+// Lembar yang diisi guru hanya ditampilkan dari cache bila masih baru (tidak pernah memakai data lama)
+const AKSI_ISIAN = new Set(['nilai.lembar', 'hadir.lembar', 'bobot.list']);
+// Layar yang boleh tampil seketika dengan data sebelumnya lalu diperbarui otomatis bila ada yang berubah
+const AKSI_SEGARKAN_BELAKANG = new Set(['rekap.data', 'progress.data', 'laporan.daftar', 'laporan.pratinjau', 'jurnal.bulan', 'dash.guru']);
+const CACHE_BARU_MS = 180000, CACHE_BASI_MS = 1800000;
+// Setelah menyimpan, hanya layar yang terpengaruh yang dimuat ulang dari server
+const _N = ['nilai.lembar', 'rekap.data', 'progress.data', 'laporan.daftar', 'laporan.data', 'laporan.pratinjau', 'dash.guru', 'dash.kurikulum', 'perwalian.data', 'arsip.cari'];
+const TERDAMPAK = {
+  'nilai.simpan': _N, 'nilai.remedial': _N, 'nilai.hapus': _N,
+  'hadir.simpan': ['hadir.lembar'].concat(_N.slice(1)),
+  'bobot.simpan': ['bobot.list'].concat(_N.slice(1)),
+  'jurnal.simpan': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum'], 'jurnal.hapus': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum'], 'jurnal.kirim': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum', 'arsip.cari'],
+  'rekap.deskripsi': ['rekap.data', 'laporan.data', 'laporan.pratinjau', 'perwalian.data', 'arsip.cari'],
+  'rekap.finalisasi': _N.concat(['pengajuan.list']), 'rekap.ajukan': ['rekap.data', 'pengajuan.list', 'dash.guru', 'dash.kurikulum'],
+  'laporan.buat': ['laporan.daftar', 'laporan.data', 'laporan.pratinjau', 'arsip.cari', 'dash.guru', 'dash.kurikulum'],
+  'laporan.kirim': ['laporan.daftar', 'laporan.data', 'laporan.pratinjau', 'arsip.cari', 'dash.guru', 'dash.kurikulum']
+};
+const TANPA_EFEK = new Set(['boot', 'ping', 'auth.info', 'batch', 'laporan.html', 'jurnal.html', 'cetak.html', 'email.tes']);
 const _cacheBaca = new Map(), _sedangJalan = new Map();
 let _genTulis = 0;
 function bersihkanCacheBaca() { _cacheBaca.clear(); _genTulis++; }
+function buangCache(aksiList) { const set = new Set(aksiList); for (const k of [..._cacheBaca.keys()]) if (set.has(k.split('|')[0])) _cacheBaca.delete(k); _genTulis++; }
+// Kunci cache tidak bergantung urutan properti
+function jsonUrut(o) { return JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((a, x) => { a[x] = v[x]; return a; }, {}) : v); }
+function kunciBaca(action, data) { return action + '|' + Sesi.token.slice(-16) + '|' + jsonUrut(data || {}); }
 
 /**
  * Memanggil aksi API. Token dikirim di body POST (tidak pernah di URL).
@@ -41,22 +62,68 @@ function bersihkanCacheBaca() { _cacheBaca.clear(); _genTulis++; }
 async function api(action, data = {}, opts = {}) {
   if (IS_DEMO || !AKSI_BACA.has(action)) {
     const r = await apiKirim(action, data, opts);
-    if (!AKSI_BACA.has(action) && action !== 'boot' && action !== 'ping' && action !== 'auth.info') bersihkanCacheBaca();
+    if (!IS_DEMO && !TANPA_EFEK.has(action)) {
+      if (TERDAMPAK[action]) buangCache(TERDAMPAK[action]); else bersihkanCacheBaca();
+      if (r.success && (typeof App !== 'undefined') && App.setelahSimpan) App.setelahSimpan();
+    }
     return r;
   }
-  const k = action + '|' + Sesi.token.slice(-16) + '|' + JSON.stringify(data);
+  const k = kunciBaca(action, data);
+  if ((typeof App !== 'undefined') && App.catatPilihan) App.catatPilihan(data);
   if (!opts.segar) {
-    const c = _cacheBaca.get(k);
-    if (c && Date.now() - c.t < CACHE_BACA_MS) return JSON.parse(c.s);
-    if (_sedangJalan.has(k)) return JSON.parse(await _sedangJalan.get(k));
+    const c = _cacheBaca.get(k), umur = c ? Date.now() - c.t : Infinity;
+    if (c && umur < CACHE_BARU_MS) return JSON.parse(c.s);
+    if (_sedangJalan.has(k)) { const s = await _sedangJalan.get(k); if (s) return JSON.parse(s); }
+    else if (c && umur < CACHE_BASI_MS && AKSI_SEGARKAN_BELAKANG.has(action)) {
+      // tampil seketika, perbarui di belakang; layar diperbarui sendiri bila datanya berubah
+      const rute = (typeof App !== 'undefined') ? App.rute : '', tok = (typeof App !== 'undefined') ? App.navTok : 0;
+      ambilBaca(k, action, data, opts).then(s => { if (s && s !== c.s && (typeof App !== 'undefined') && App.segarkanLayar) App.segarkanLayar(rute, tok); });
+      return JSON.parse(c.s);
+    }
   }
+  const s = await ambilBaca(k, action, data, opts);
+  return s ? JSON.parse(s) : apiKirim(action, data, opts);
+}
+// Satu permintaan baca ke server; hasil sukses disimpan di cache (kecuali ada penyimpanan di tengah jalan)
+function ambilBaca(k, action, data, opts) {
+  if (_sedangJalan.has(k)) return _sedangJalan.get(k);
   const gen = _genTulis;
   const janji = apiKirim(action, data, opts).then(r => { const s = JSON.stringify(r); if (r.success && gen === _genTulis) _cacheBaca.set(k, { t: Date.now(), s }); return s; });
   _sedangJalan.set(k, janji);
-  try { return JSON.parse(await janji); } finally { _sedangJalan.delete(k); }
+  janji.finally(() => { if (_sedangJalan.get(k) === janji) _sedangJalan.delete(k); });
+  return janji;
 }
 /** Ambil data di latar belakang (tanpa menunggu) agar layar berikutnya terbuka instan */
-function apiSiapkan(action, data) { if (!IS_DEMO && AKSI_BACA.has(action)) api(action, data).catch(() => { }); }
+function apiSiapkan(action, data) { if (!IS_DEMO && AKSI_BACA.has(action)) ambilBaca(kunciBaca(action, data), action, data, {}).catch(() => { }); }
+/**
+ * Siapkan beberapa layar sekaligus dalam SATU perjalanan ke server (aksi "batch").
+ * Hanya yang belum ada di cache yang diminta. Mengembalikan peta kunci → hasil.
+ */
+function apiSiapkanBanyak(list) {
+  if (IS_DEMO) return Promise.resolve({});
+  const perlu = list.filter(q => {
+    const k = kunciBaca(q.action, q.data), c = _cacheBaca.get(k);
+    return AKSI_BACA.has(q.action) && !_sedangJalan.has(k) && !(c && Date.now() - c.t < CACHE_BARU_MS);
+  });
+  if (!perlu.length) return Promise.resolve({});
+  const gen = _genTulis;
+  const induk = apiKirim('batch', { reqs: perlu.map(q => ({ action: q.action, data: q.data })) }, { silentAuth: true });
+  const hasil = {};
+  perlu.forEach((q, i) => {
+    const k = kunciBaca(q.action, q.data);
+    const janji = induk.then(r => {
+      const x = r && r.success && r.data && r.data.hasil ? r.data.hasil[i] : null;
+      if (!x || !x.success) return null;                 // gagal → layar memuat sendiri seperti biasa
+      const s = JSON.stringify(x);
+      if (gen === _genTulis) _cacheBaca.set(k, { t: Date.now(), s });
+      hasil[k] = x;
+      return s;
+    }).catch(() => null);
+    _sedangJalan.set(k, janji);
+    janji.finally(() => { if (_sedangJalan.get(k) === janji) _sedangJalan.delete(k); });
+  });
+  return induk.then(() => hasil).catch(() => hasil);
+}
 
 async function apiKirim(action, data = {}, opts = {}) {
   const body = { action, token: Sesi.token, data };
@@ -85,7 +152,7 @@ async function apiKirim(action, data = {}, opts = {}) {
     res = { success: false, code: 'NETWORK', message: err.name === 'AbortError' ? 'Server terlalu lama merespons. Coba lagi.' : 'Tidak bisa terhubung ke server. Periksa koneksi internet Anda.' };
   }
   if (!res || typeof res !== 'object') res = { success: false, message: 'Respons kosong dari server.' };
-  if (res.code === 'AUTH' && !opts.silentAuth && window.App) { App.sesiBerakhir(res.message); }
+  if (res.code === 'AUTH' && !opts.silentAuth && (typeof App !== 'undefined')) { App.sesiBerakhir(res.message); }
   return res;
 }
 

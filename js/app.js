@@ -121,16 +121,56 @@ const App = {
     this.renderSidebar(); this.renderTopbar(); this.renderBottom();
     if (!this.disentuh && !(this.guard && this.guard())) this.route(true);
   },
-  // Siapkan data layar yang paling sering dibuka guru (Input Nilai & Jurnal) di latar belakang
-  siapkanLayar() {
+  // Siapkan data semua layar utama dalam SATU kiriman ke server, di latar belakang.
+  // Hanya membaca data — tidak ada yang disimpan atau diubah.
+  siapkanLayar(pas) {
     if (IS_DEMO || !S.boot || !S.user) return;
     try {
-      if (pairsTulis().length) {
-        const sel = pilihPasangan(pairsLihat());
-        if (sel.kelas_id && sel.mapel_id) apiSiapkan('nilai.lembar', { kelas_id: sel.kelas_id, mapel_id: sel.mapel_id });
-        apiSiapkan('jurnal.bulan', { bulan: S.today.slice(0, 7) });
+      const list = [], ta = S.boot.ta_aktif, lihat = pairsLihat(), tulis = pairsTulis();
+      let q = null;
+      if (lihat.length) {
+        const sel = pas && lihat.some(p => p.kelas_id === pas.kelas_id && p.mapel_id === pas.mapel_id) ? pas : pilihPasangan(lihat);
+        q = { kelas_id: sel.kelas_id, mapel_id: sel.mapel_id };
+        this._pasSiap = q.kelas_id + '|' + q.mapel_id;
+        list.push({ action: 'nilai.lembar', data: q },
+          { action: 'hadir.lembar', data: { kelas_id: q.kelas_id, mapel_id: q.mapel_id, tanggal: S.today, pertemuan_ke: 0 } },
+          { action: 'rekap.data', data: { kelas_id: q.kelas_id, mapel_id: q.mapel_id, mode: 'AKHIR' } },
+          { action: 'progress.data', data: q },
+          { action: 'laporan.daftar', data: q });
       }
+      if (tulis.length) {
+        list.push({ action: 'bobot.list', data: {} }, { action: 'jurnal.bulan', data: { bulan: S.today.slice(0, 7) } },
+          { action: 'dash.guru', data: { ta_id: ta ? ta.ta_id : '', kelas_id: '', mapel_id: '', dari: '', sampai: '' } });
+      }
+      if ((S.user.wali_kelas || []).length) list.push({ action: 'perwalian.data', data: { kelas_id: S.user.wali_kelas[0] } });
+      if (isAdmin()) list.push({ action: 'dash.kurikulum', data: { ta_id: ta ? ta.ta_id : '', tingkat: '', mapel_id: '' } }, { action: 'pengajuan.list', data: {} }, { action: 'guru.list', data: {} });
+      if (!list.length) return;
+      apiSiapkanBanyak(list).then(() => {
+        // tahap 2: pratinjau laporan siswa pertama (layar Laporan Siswa langsung tampil lengkap)
+        if (!q) return;
+        const c = _cacheBaca.get(kunciBaca('laporan.daftar', q));
+        const d = c ? JSON.parse(c.s).data : null;
+        if (d && d.siswa && d.siswa[0]) apiSiapkan('laporan.pratinjau', { kelas_id: q.kelas_id, mapel_id: q.mapel_id, siswa_id: d.siswa[0].siswa_id });
+      });
     } catch (e) { /* hanya percepatan */ }
+  },
+  // Guru pindah kelas/mapel → siapkan layar lain untuk pilihan baru itu
+  catatPilihan(data) {
+    if (!data || !data.kelas_id || !data.mapel_id || !S.boot) return;
+    const kunci = data.kelas_id + '|' + data.mapel_id;
+    if (kunci === this._pasSiap) return;
+    this._pasSiap = kunci;
+    clearTimeout(this._tPilih);
+    this._tPilih = setTimeout(() => this.siapkanLayar({ kelas_id: data.kelas_id, mapel_id: data.mapel_id }), 800);
+  },
+  // Setelah menyimpan → layar yang terdampak disiapkan ulang di belakang
+  setelahSimpan() {
+    clearTimeout(this._tSimpan);
+    this._tSimpan = setTimeout(() => { const p = (this._pasSiap || '').split('|'); this.siapkanLayar(p[1] ? { kelas_id: p[0], mapel_id: p[1] } : null); }, 1500);
+  },
+  // Data baru tiba untuk layar yang sedang dibuka & belum disentuh → tampilkan versi terbaru
+  segarkanLayar(rute, tok) {
+    if (this.rute === rute && this.navTok === tok && !this.disentuh && !(this.guard && this.guard())) this.route(true);
   },
   async muatUlang() {
     const r = await api('boot');
@@ -262,6 +302,7 @@ const App = {
     }
     this.guard = null;
     this.rute = r;
+    this.disentuh = false;
     const tok = ++this.navTok;
     $$('#sidebar .sb-item[data-r]').forEach(a => a.classList.toggle('active', a.dataset.r === r));
     $$('#bottom-nav .bn-item').forEach(a => a.classList.toggle('active', a.dataset.r === r));

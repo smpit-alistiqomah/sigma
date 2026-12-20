@@ -75,15 +75,28 @@ PAGES.laporan = {
         <button class="btn btn-wa btn-lg" id="lp-wa" ${info.wa_ok && st.daftar.bisa_tulis ? '' : 'disabled'} title="${info.wa_ok ? '' : 'Nomor WA orang tua belum diisi'}">${ic('message-circle')} Kirim WA</button></div>
         ${info.wa_ok ? '' : `<div class="note warn mt">${ic('triangle-alert', 'ic-sm')} Nomor WA orang tua ${esc(info.nama)} belum diisi. Minta bagian kurikulum melengkapinya di Data Siswa.</div>`}</div>
       <div class="card"><div class="card-head"><h3 class="card-title">Pratinjau Laporan</h3><span class="muted" style="font-size:13px">Tampilan sama persis dengan PDF</span></div><div class="report-frame-wrap"><div id="lp-prev">${skelBlock(700)}</div></div></div>`;
-    const r = await api('laporan.data', { kelas_id: st.kelas_id, mapel_id: st.mapel_id, siswa_id: sid });
+    // Data + pratinjau dalam satu perjalanan; grafik disisipkan di sini (hasil sama persis dengan sebelumnya)
+    const pv = await api('laporan.pratinjau', { kelas_id: st.kelas_id, mapel_id: st.mapel_id, siswa_id: sid });
+    if (!st.ctx.alive() || st.siswa_id !== sid) return;
+    const r = pv.success ? { success: true, data: pv.data.data } : await api('laporan.data', { kelas_id: st.kelas_id, mapel_id: st.mapel_id, siswa_id: sid });
     if (!st.ctx.alive() || st.siswa_id !== sid) return;
     if (!r.success) { $('#lp-prev').innerHTML = errorBox(r.message); return; }
     st.detail = r.data;
     const cat = $('#lp-cat'); cat.value = r.data.catatan || '';
     st.grafik = grafikLaporan(r.data);
-    const h = await api('laporan.html', { kelas_id: st.kelas_id, mapel_id: st.mapel_id, siswa_id: sid, catatan: cat.value, chart_trend: st.grafik.trend, chart_materi: st.grafik.materi });
+    const TREN = 'data:image/png;base64,GRAFIK_TREN__', MATERI = 'data:image/png;base64,GRAFIK_MATERI__';
+    let h = null;
+    if (pv.success) {
+      const html = pv.data.html;
+      const cocok = html.includes(TREN) === !!st.grafik.trend && html.includes(MATERI) === !!st.grafik.materi;
+      if (cocok) h = { success: true, data: { html: html.split(TREN).join(st.grafik.trend || '').split(MATERI).join(st.grafik.materi || '') } };
+    }
+    if (!h) h = await api('laporan.html', { kelas_id: st.kelas_id, mapel_id: st.mapel_id, siswa_id: sid, catatan: cat.value, chart_trend: st.grafik.trend, chart_materi: st.grafik.materi });
     if (!st.ctx.alive() || st.siswa_id !== sid) return;
     if (!h.success) { $('#lp-prev').innerHTML = errorBox(h.message); return; }
+    // siapkan siswa berikutnya di belakang agar perpindahan antarsiswa terasa instan
+    const idx = st.daftar.siswa.findIndex(x => x.siswa_id === sid), lanjut = st.daftar.siswa[idx + 1];
+    if (lanjut) apiSiapkan('laporan.pratinjau', { kelas_id: st.kelas_id, mapel_id: st.mapel_id, siswa_id: lanjut.siswa_id });
     $('#lp-prev').innerHTML = `<iframe class="report-frame" id="lp-frame" title="Pratinjau laporan"></iframe>`;
     const fr = $('#lp-frame'); fr.srcdoc = h.data.html;
     fr.onload = () => { try { fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 30) + 'px'; } catch (e) { } };
