@@ -42,6 +42,9 @@ const TERDAMPAK = {
   'jurnal.simpan': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum'], 'jurnal.hapus': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum'], 'jurnal.kirim': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum', 'arsip.cari'],
   'rekap.deskripsi': ['rekap.data', 'laporan.data', 'laporan.pratinjau', 'perwalian.data', 'arsip.cari'],
   'rekap.perbaikan': ['rekap.data', 'laporan.data', 'laporan.pratinjau', 'arsip.cari'],
+  // materi baru/ganti nama: hanya layar yang menampilkan nama materi yang dimuat ulang (bukan seluruh cache)
+  'materi.tambah': ['nilai.lembar', 'progress.data'],
+  'materi.ubah': ['nilai.lembar', 'rekap.data', 'progress.data', 'laporan.daftar', 'laporan.data', 'laporan.pratinjau', 'perwalian.data'],
   'rekap.finalisasi': _N.concat(['pengajuan.list']), 'rekap.ajukan': ['rekap.data', 'pengajuan.list', 'dash.guru', 'dash.kurikulum'],
   'laporan.buat': ['laporan.daftar', 'laporan.data', 'laporan.pratinjau', 'arsip.cari', 'dash.guru', 'dash.kurikulum'],
   'laporan.kirim': ['laporan.daftar', 'laporan.data', 'laporan.pratinjau', 'arsip.cari', 'dash.guru', 'dash.kurikulum']

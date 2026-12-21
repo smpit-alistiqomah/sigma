@@ -475,7 +475,8 @@ PAGES.pengaturan = {
         <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-lime">${ic('school')}</span><div><h3 class="card-title">1. Identitas Sekolah</h3><p class="card-sub">Informasi dasar sekolah yang tampil pada sistem dan dokumen resmi.</p></div></div></div>
           <div class="form-grid fg-2"><div class="field span-all"><label>Nama Sekolah</label><input class="input" data-k="nama_sekolah" value="${esc(s.nama_sekolah)}"></div>
             <div class="field span-all"><label>Alamat Lengkap</label><textarea class="textarea" data-k="alamat" style="min-height:76px">${esc(s.alamat)}</textarea></div>
-            <div class="field"><label>Telepon Sekolah</label><input class="input" data-k="telepon" value="${esc(s.telepon)}"></div><div class="field"><label>Email Sekolah</label><input class="input" data-k="email_sekolah" value="${esc(s.email_sekolah)}"></div></div></div>
+            <div class="field"><label>Telepon Sekolah</label><input class="input" data-k="telepon" value="${esc(s.telepon)}"></div><div class="field"><label>Email Sekolah</label><input class="input" data-k="email_sekolah" value="${esc(s.email_sekolah)}"></div>
+            <div class="field span-all"><label>Tanggal Hijriah di Beranda</label><select class="select" data-k="hijriah">${opts([{ v: '0', l: 'Tampilkan (perhitungan otomatis)' }, { v: 'mundur', l: 'Tampilkan, mundur 1 hari' }, { v: 'maju', l: 'Tampilkan, maju 1 hari' }, { v: 'off', l: 'Sembunyikan' }], 'v', 'l', s.hijriah || '0')}</select><span class="hint">Hari ini terbaca: <b id="pg-hijri">${esc(tglHijriah(S.today).replace(' · ', '') || '—')}</b>. Bila berbeda satu hari dari penetapan Kemenag, pilih mundur/maju 1 hari.</span></div></div></div>
         <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-blue">${ic('contact')}</span><div><h3 class="card-title">3. Kepala Sekolah</h3><p class="card-sub">Data pimpinan untuk pengesahan dokumen A4.</p></div></div></div>
           <div class="form-grid"><div class="field"><label>Nama Kepala Sekolah</label><input class="input" data-k="nama_kepsek" value="${esc(s.nama_kepsek)}"></div><div class="field"><label>NIP / NUPTK</label><input class="input" data-k="nip_kepsek" value="${esc(s.nip_kepsek)}"></div>
             <div class="field"><label>Kota (untuk tanggal tanda tangan)</label><input class="input" data-k="kota_ttd" value="${esc(s.kota_ttd)}"></div>
@@ -509,6 +510,7 @@ PAGES.pengaturan = {
       $('#pg-kop').innerHTML = `<div class="kp">${s.logo_data ? `<img src="${s.logo_data}" alt="">` : '<span style="width:60px"></span>'}<div class="kp-text">${s.kop_baris1 ? `<small>${esc(s.kop_baris1)}</small>` : ''}<b>${esc(s.nama_sekolah)}</b>${s.kop_baris2 ? `<small style="color:#22301A">${esc(s.kop_baris2)}</small>` : ''}<small>${esc(s.alamat)}${s.telepon ? ' • Telp. ' + esc(s.telepon) : ''}</small></div><span style="width:60px"></span></div><hr><div class="skel" style="height:8px;width:30%;margin:10px 0;animation:none"></div><div class="skel" style="height:8px;margin:8px 0;animation:none"></div><div class="skel" style="height:8px;width:82%;animation:none"></div>`;
     };
     $$('[data-k]').forEach(i => i.addEventListener('input', () => { s[i.dataset.k] = i.value; tanda(); kop(); }));
+    const hj = $('[data-k="hijriah"]'); if (hj) hj.addEventListener('change', () => { $('#pg-hijri').textContent = tglHijriah(S.today, hj.value).replace(' · ', '') || '—'; });
     $$('#pg-hari .chip').forEach(c => c.onclick = () => { const n = +c.dataset.h; hari.has(n) ? hari.delete(n) : hari.add(n); c.classList.toggle('on', hari.has(n)); tanda(); });
     $$('input[name=rem]').forEach(r => r.onchange = () => { s.aturan_remedial = r.value; $$('.radio-card').forEach(c => { const x = $('input[name=rem]', c); if (x) c.classList.toggle('on', x.checked); }); tanda(); });
     $('#pg-file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { s.logo_data = await kecilkanGambar(f); kop(); tanda(); } catch (er) { toast(er.message, 'error'); } };
@@ -517,7 +519,7 @@ PAGES.pengaturan = {
     $('#pg-tes').onclick = async e => { const b = e.currentTarget; setBusy(b, true, 'Mengirim…'); const r = await api('email.tes', {}); setBusy(b, false); toast(IS_DEMO ? 'Mode demo: email tidak benar-benar dikirim.' : r.message, r.success ? 'success' : 'error'); };
     $('#pg-ok').onclick = async e => {
       const b = e.currentTarget; setBusy(b, true, 'Menyimpan…');
-      const data = {}; ['nama_sekolah', 'alamat', 'telepon', 'email_sekolah', 'nama_kepsek', 'nip_kepsek', 'kota_ttd', 'kop_baris1', 'kop_baris2', 'jam_pengingat', 'jam_pelajaran', 'app_url', 'aturan_remedial', 'logo_data', 'batas_rapor_7', 'batas_rapor_8', 'batas_rapor_9'].forEach(k => data[k] = s[k]);
+      const data = {}; ['nama_sekolah', 'alamat', 'telepon', 'email_sekolah', 'nama_kepsek', 'nip_kepsek', 'kota_ttd', 'kop_baris1', 'kop_baris2', 'jam_pengingat', 'jam_pelajaran', 'app_url', 'aturan_remedial', 'logo_data', 'batas_rapor_7', 'batas_rapor_8', 'batas_rapor_9', 'hijriah'].forEach(k => data[k] = s[k]);
       data.hari_sekolah = Array.from(hari).sort().join(',');
       const r = await api('pengaturan.simpan', data);
       setBusy(b, false); toast(r.message, r.success ? 'success' : 'error');

@@ -731,3 +731,59 @@ input[type=range] { width: 100%; accent-color: var(--lime); }
 /* Nilai akhir: perbaikan & nilai rapor */
 .inp-perb { width: 84px; height: 36px; text-align: center; font-variant-numeric: tabular-nums; }
 .rapor-naik { font-size: 11.5px; color: var(--text-2); margin-top: 2px; white-space: nowrap; }
+
+/* ===== Beranda: banner "Ringkasan hari ini" + motif geometri Islami ===== */
+.banner.banner-ringkas { align-items: stretch; flex-wrap: nowrap; gap: 28px; isolation: isolate;
+  background: radial-gradient(55% 140% at 100% 0%, rgba(227,155,44,.16), rgba(227,155,44,0) 60%), linear-gradient(110deg, #2F4A1C 0%, #2F4A1C 55%, #36552A 100%); }
+.banner.banner-ringkas::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: .075; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.1'%3E%3Crect x='18' y='18' width='28' height='28'/%3E%3Crect x='18' y='18' width='28' height='28' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='7'/%3E%3Cpath d='M0 0l12 12M64 0L52 12M0 64l12-12M64 64L52 52M32 0v8M32 56v8M0 32h8M56 32h8'/%3E%3C/g%3E%3C/svg%3E") 0 0/64px 64px;
+  -webkit-mask-image: linear-gradient(to left, #000 0%, rgba(0,0,0,.6) 35%, transparent 75%); mask-image: linear-gradient(to left, #000 0%, rgba(0,0,0,.6) 35%, transparent 75%); }
+.banner-kiri { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+/* panel ringkasan (laptop) */
+.banner.banner-ringkas { padding: 24px 28px; }
+.banner-kiri .banner-actions { margin-top: 14px; }
+.ringkas { flex: 0 0 372px; align-self: center; min-width: 0; }
+.rk-panel { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.13); border-radius: 14px; padding: 12px 14px 8px; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.rk-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--lime-bright); margin-bottom: 6px; }
+.rk-body { display: flex; gap: 14px; align-items: center; }
+.rk-ring { text-align: center; flex: 0 0 auto; padding-right: 14px; border-right: 1px solid rgba(255,255,255,.1); }
+.rk-ring small { display: block; font-size: 10.5px; color: rgba(255,255,255,.66); margin-top: 1px; }
+.rk-cincin { width: 54px; height: 54px; display: block; margin: 0 auto; }
+.rk-c0 { fill: none; stroke: rgba(255,255,255,.14); stroke-width: 5.5; }
+.rk-c1 { fill: none; stroke: var(--lime-bright); stroke-width: 5.5; stroke-linecap: round; }
+.rk-cincin text { fill: #fff; font-size: 12.5px; font-weight: 700; font-family: inherit; }
+.rk-rows { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rk-row { display: flex; align-items: center; gap: 9px; min-height: 30px; padding: 2px 6px; margin: 0 -6px; border-radius: 8px; color: #fff; text-decoration: none; font-size: 13.5px; font-weight: 600; }
+a.rk-row:hover { background: rgba(255,255,255,.07); }
+.rk-t { white-space: nowrap; }
+.rk-i { flex: 0 0 auto; } .rk-i.amber { color: #F6B44A; } .rk-i.merah { color: #FCA5A5; } .rk-i.hijau { color: #86EFAC; } .rk-i.putih { color: rgba(255,255,255,.75); }
+.rk-go { margin-left: auto; opacity: .5; }
+.rk-chips { display: inline-flex; gap: 4px; margin-left: auto; flex-wrap: nowrap; }
+.rk-chips i { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(246,180,74,.18); color: #FBD38D; }
+.rk-chips i.ok { background: rgba(34,197,94,.2); color: #A7F3C0; }
+.rk-chips { min-width: 0; overflow: hidden; } .rk-chips i { max-width: 72px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-chips i.lagi { background: rgba(255,255,255,.12); color: rgba(255,255,255,.8); }
+.rk-t { overflow: hidden; text-overflow: ellipsis; }
+.rk-skel { height: 30px; border-radius: 8px; background: rgba(255,255,255,.08); margin-bottom: 8px; }
+.rk-pills { display: none; }
+@media (max-width: 1100px) { .ringkas { flex-basis: 340px; } }
+@media (max-width: 860px) {
+  .banner.banner-ringkas { flex-direction: column; gap: 0; padding: 22px 20px; }
+  .ringkas { flex-basis: auto; align-self: stretch; order: 0; }
+  .rk-panel { display: none; }
+  .rk-pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-top: 14px; }
+  .rk-pills::-webkit-scrollbar { display: none; }
+  .rk-pill { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: #fff; text-decoration: none;
+    background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.14); }
+  .rk-pill.amber { color: #FBD38D; border-color: rgba(246,180,74,.35); background: rgba(246,180,74,.12); }
+  .rk-pill.merah { color: #FECACA; border-color: rgba(248,113,113,.35); background: rgba(248,113,113,.12); }
+  .rk-pill.hijau { color: #BBF7D0; border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.12); }
+  .rk-skel { display: none; }
+  .banner.banner-ringkas::before { -webkit-mask-image: linear-gradient(to bottom, #000, transparent 85%); mask-image: linear-gradient(to bottom, #000, transparent 85%); }
+}
+
+/* Sidebar: motif yang sama, samar di bagian bawah lalu memudar ke atas agar menu tetap bersih */
+.sidebar { background:
+  linear-gradient(to bottom, var(--primary) 0%, var(--primary) 30%, rgba(47,74,28,.55) 70%, rgba(47,74,28,.15) 100%),
+  radial-gradient(120% 45% at 0% 100%, rgba(227,155,44,.10), rgba(227,155,44,0) 70%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.1' stroke-opacity='0.085'%3E%3Crect x='18' y='18' width='28' height='28'/%3E%3Crect x='18' y='18' width='28' height='28' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='7'/%3E%3Cpath d='M0 0l12 12M64 0L52 12M0 64l12-12M64 64L52 52M32 0v8M32 56v8M0 32h8M56 32h8'/%3E%3C/g%3E%3C/svg%3E") 0 0/64px 64px,
+  var(--primary); }

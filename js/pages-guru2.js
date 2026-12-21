@@ -198,8 +198,16 @@ PAGES['nilai-akhir'] = {
     $$('#na-mode button').forEach(b => b.onclick = () => { st.mode = b.dataset.m; this.muat(); });
     await this.muat();
   },
+  // Tunggu nilai perbaikan yang masih dalam perjalanan; true bila semua sudah tersimpan
+  async tungguPerbaikan() {
+    const pb = this.st && this.st.perb; if (!pb) return true;
+    if (!pb.busy && Object.keys(pb.dirty).length && pb.kirim) pb.kirim();
+    while (pb.busy) await new Promise(r => setTimeout(r, 150));
+    return !Object.keys(pb.dirty).length;
+  },
   async muat() {
     const st = this.st;
+    if (st.perb && (st.perb.busy || Object.keys(st.perb.dirty).length)) { $('#na-body').style.opacity = '.55'; await this.tungguPerbaikan(); }
     $$('#na-mode button').forEach(b => b.classList.toggle('on', b.dataset.m === st.mode));
     $('#na-body').style.opacity = '.55';
     const r = await api('rekap.data', { kelas_id: st.kelas_id, mapel_id: st.mapel_id, mode: st.mode });
@@ -258,24 +266,46 @@ PAGES['nilai-akhir'] = {
         if (r.success) { awal = inp.value; inp.style.borderColor = 'var(--success)'; setTimeout(() => inp.style.borderColor = '', 1200); } else toast(r.message, 'error');
       };
     });
+    // Nilai perbaikan: diketik bebas, disimpan berkelompok (satu permintaan untuk beberapa siswa) — tidak mengunci kolom
+    const pb = st.perb && st.perb.kelas_id === st.kelas_id && st.perb.mapel_id === st.mapel_id ? st.perb : (st.perb = { kelas_id: st.kelas_id, mapel_id: st.mapel_id, dirty: {}, busy: false });
+    const tandai = (sid, warna) => { const el = $(`tr[data-s="${sid}"] [data-perb]`); if (el) el.style.borderColor = warna ? `var(--${warna})` : ''; };
+    const segarkanBaris = sid => { const tr = $(`tr[data-s="${sid}"]`), row = d.rows.find(x => x.siswa_id === sid); if (tr && row) $('[data-rapor]', tr).innerHTML = celRapor(row); };
+    pb.kirim = async () => {
+      if (pb.busy) return;
+      const ids = Object.keys(pb.dirty); if (!ids.length) return;
+      const kirim = pb.dirty; pb.dirty = {}; pb.busy = true;
+      const r = await api('rekap.perbaikan', { kelas_id: pb.kelas_id, mapel_id: pb.mapel_id, rows: ids.map(sid => ({ siswa_id: sid, nilai: kirim[sid] === null ? '' : kirim[sid] })) });
+      pb.busy = false;
+      if (r.success) {
+        r.data.rows.forEach(x => {
+          const row = d.rows.find(y => y.siswa_id === x.siswa_id); if (!row) return;
+          row.nilai_perbaikan = x.nilai; row.nilai_rapor = x.nilai === null ? null : batas;
+          if (pb.dirty[x.siswa_id] === undefined) { segarkanBaris(x.siswa_id); tandai(x.siswa_id, 'success'); setTimeout(() => tandai(x.siswa_id, ''), 1200); }
+        });
+        const nb = $('#na-batas'); if (nb) nb.innerHTML = infoBatas();
+      } else {
+        ids.forEach(sid => { if (pb.dirty[sid] === undefined) { pb.dirty[sid] = kirim[sid]; tandai(sid, 'danger'); } });
+        toast(r.message, 'error');
+        if (r.code === 'LOCKED') { pb.dirty = {}; this.muat(); return; }
+        return;    // tidak diulang terus-menerus; dikirim lagi saat ada ketikan berikutnya atau saat Finalisasi
+      }
+      if (Object.keys(pb.dirty).length) pb.kirim();
+    };
     $$('[data-perb]').forEach(inp => {
       let awal = inp.value;
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
-      inp.onchange = async () => {
-        const tr = inp.closest('tr'), sid = tr.dataset.s, row = d.rows.find(x => x.siswa_id === sid);
+      inp.onchange = () => {
+        const sid = inp.closest('tr').dataset.s;
         const teks = inp.value.trim().replace(',', '.'), v = teks === '' ? null : Number(teks);
         if (v !== null && (isNaN(v) || v < 0 || v > 100)) { toast('Nilai perbaikan harus 0–100.', 'warning'); inp.value = awal; return; }
-        inp.disabled = true;
-        const r = await api('rekap.perbaikan', { kelas_id: st.kelas_id, mapel_id: st.mapel_id, siswa_id: sid, nilai: v === null ? '' : v });
-        inp.disabled = false;
-        if (!r.success) { toast(r.message, 'error'); inp.value = awal; return; }
-        row.nilai_perbaikan = r.data.nilai; row.nilai_rapor = r.data.nilai === null ? null : batas;
-        awal = inp.value = r.data.nilai === null ? '' : r.data.nilai;
-        $('[data-rapor]', tr).innerHTML = celRapor(row);
-        const nb = $('#na-batas'); if (nb) nb.innerHTML = infoBatas();
-        inp.style.borderColor = 'var(--success)'; setTimeout(() => inp.style.borderColor = '', 1200);
+        awal = inp.value; pb.dirty[sid] = v === null ? null : Math.round(v * 10) / 10;
+        tandai(sid, 'warning'); pb.kirim();
       };
     });
+    // Nilai yang belum sempat terkirim (mis. koneksi putus) tetap tampil di kolomnya
+    Object.keys(pb.dirty).forEach(sid => { const el = $(`tr[data-s="${sid}"] [data-perb]`); if (el) { el.value = pb.dirty[sid] === null ? '' : pb.dirty[sid]; tandai(sid, 'danger'); } });
+    // Jangan pindah halaman / finalisasi sebelum nilai perbaikan terkirim
+    App.guard = () => Object.keys(pb.dirty).length || pb.busy ? 'Nilai perbaikan masih disimpan. Tunggu sebentar.' : null;
     $('#na-print').onclick = async e => { const btn = e.currentTarget; setBusy(btn, true, 'Menyiapkan…'); const r = await api('cetak.html', { jenis: 'nilai_akhir', kelas_id: st.kelas_id, mapel_id: st.mapel_id, mode: st.mode }); setBusy(btn, false); r.success ? printHtml(r.data.html) : toast(r.message, 'error'); };
     $('#na-xl').onclick = () => {
       const head = ['No', 'NIS', 'Nama Siswa', 'Rata Tugas', 'Rata UH', 'UTS'].concat(uts ? [] : ['UAS']).concat(['% Hadir', 'Nilai Akhir']).concat(pakaiBatas ? ['Nilai Perbaikan', 'Nilai Rapor'] : []).concat(['Predikat', 'Status', 'Deskripsi']);
@@ -286,6 +316,10 @@ PAGES['nilai-akhir'] = {
     };
     const fin = $('#na-fin');
     if (fin) fin.onclick = async () => {
+      if (pb.busy || Object.keys(pb.dirty).length) {
+        fin.disabled = true; const beres = await this.tungguPerbaikan(); fin.disabled = false;
+        if (!beres) { toast('Masih ada nilai perbaikan yang gagal tersimpan. Periksa koneksi lalu coba lagi.', 'error'); return; }
+      }
       const belumPerb = pakaiBatas ? d.rows.filter(r => r.perlu_perbaikan && (r.nilai_perbaikan === null || r.nilai_perbaikan === undefined)) : [];
       if (!kurang && belumPerb.length) { modal({ title: 'Belum bisa difinalisasi', icon: 'circle-alert', chip: 'chip-amber', body: `<p style="margin-top:0">${belumPerb.length} siswa di bawah batas nilai rapor (${batas}) belum diberi nilai perbaikan. Isi kolom <b>Nilai Perbaikan</b> untuk:</p><ul style="padding-left:18px;margin:0">${belumPerb.slice(0, 8).map(r => `<li><b>${esc(r.nama)}</b> — nilai akhir ${r.nilai_akhir}</li>`).join('')}${belumPerb.length > 8 ? '<li>…</li>' : ''}</ul>`, actions: [{ label: 'Mengerti', cls: 'btn-primary' }] }); return; }
       if (kurang) { modal({ title: 'Belum bisa difinalisasi', icon: 'circle-alert', chip: 'chip-rose', body: `<p style="margin-top:0">${kurang} siswa masih memiliki komponen nilai yang belum lengkap:</p><ul style="padding-left:18px;margin:0">${d.rows.filter(r => !r.lengkap).slice(0, 8).map(r => `<li><b>${esc(r.nama)}</b> — ${esc(r.kurang.join(', '))}</li>`).join('')}${kurang > 8 ? '<li>…</li>' : ''}</ul>`, actions: [{ label: 'Mengerti', cls: 'btn-primary' }] }); return; }
@@ -378,6 +412,8 @@ PAGES.jurnal = {
     const semuaMateri = grupMateri.flatMap(g => g.list);
     const dipilih = semuaMateri.find(m => m.materi_id === f.materi_id) || (f.materi ? semuaMateri.find(m => m.nama_materi === f.materi) : null);
     f.materi_id = dipilih ? dipilih.materi_id : '';
+    // Teks materi lama hanya dipertahankan saat mengubah jurnal tersimpan; jurnal baru yang ganti mapel/kelas → pilih ulang
+    if (!dipilih && !f.grup_id) f.materi = '';
     const lamaTeks = f.materi && !dipilih ? f.materi : '';
     const opsiMateri = grupMateri.length > 1
       ? grupMateri.map(g => `<optgroup label="Kelas ${esc(g.t)}">${g.list.map(m => `<option value="${m.materi_id}" ${m.materi_id === f.materi_id ? 'selected' : ''}>${esc(m.nama_materi)}</option>`).join('')}</optgroup>`).join('')

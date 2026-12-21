@@ -71,6 +71,45 @@ function sapaanHtml(untukKurikulum) {
     semangat: `<p style="margin-top:10px;color:var(--lime-bright);font-style:italic;font-weight:500;font-size:14.5px;max-width:720px">“${esc(kalimatSemangat(untukKurikulum))}”</p>` };
 }
 
+// Tanggal Hijriah (kalender Umm al-Qura di browser). Kurikulum bisa mengoreksi ±1 hari agar sama dengan
+// penetapan Kemenag, atau menyembunyikannya, di Pengaturan Sekolah.
+function tglHijriah(iso, aturan) {
+  const atur = String(aturan !== undefined ? aturan : (S.boot && S.boot.pengaturan && S.boot.pengaturan.hijriah) || '0');
+  if (atur === 'off') return '';
+  try {
+    const t = new Date(iso + 'T12:00:00'); t.setDate(t.getDate() + (atur === 'mundur' ? -1 : atur === 'maju' ? 1 : 0));
+    const f = new Intl.DateTimeFormat('id-ID-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' });
+    if (!/^islamic/.test(f.resolvedOptions().calendar)) return '';      // browser lama tanpa kalender Hijriah → tidak ditampilkan
+    return ' · ' + f.format(t).replace(/\s*(H|AH)$/, '') + ' H';
+  } catch (e) { return ''; }
+}
+// Ringkasan hari ini di sisi kanan banner (memakai data Beranda yang sudah dimuat, tanpa permintaan tambahan)
+function isiRingkasan(d) {
+  const el = $('#b-ringkas'); if (!el) return;
+  const k = d.kpi, jd = d.jadwal || [], belum = jd.filter(j => !j.sudah), pct = Math.max(0, Math.min(100, k.kelengkapan || 0)), b0 = belum[0];
+  const r = 21, kel = 2 * Math.PI * r;
+  const cincin = `<svg class="rk-cincin" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="${r}" class="rk-c0"/><circle cx="27" cy="27" r="${r}" class="rk-c1" stroke-dasharray="${(kel * pct / 100).toFixed(1)} ${kel.toFixed(1)}" transform="rotate(-90 27 27)"/><text x="27" y="31.5" text-anchor="middle">${pct}%</text></svg>`;
+  const jurnalHref = b0 ? `#/jurnal?tanggal=${S.today}&kelas=${b0.kelas_id}&mapel=${b0.mapel_id}&jam=${encodeURIComponent(b0.jam_ke)}` : '#/jurnal';
+  const teksJadwal = !d.hari_sekolah ? 'Bukan hari sekolah' : jd.length ? `${jd.length} jadwal hari ini` : 'Tidak ada jadwal';
+  const teksJurnal = !jd.length ? 'Tidak ada jurnal hari ini' : belum.length ? `${belum.length} jurnal belum diisi` : 'Jurnal hari ini lengkap';
+  const teksKkm = k.bawah_kkm ? `${k.bawah_kkm} siswa di bawah KKM` : 'Semua siswa di atas KKM';
+  const baris = (href, ikon, warna, teks, ekor) => `<${href ? `a href="${href}"` : 'div'} class="rk-row">${ic(ikon, 'ic-sm rk-i ' + warna)}<span class="rk-t">${teks}</span>${ekor || ''}${href ? ic('chevron-right', 'ic-xs rk-go') : ''}</${href ? 'a' : 'div'}>`;
+  // label kelas (maks. 3 + sisanya); hijau = jurnal kelas itu sudah diisi
+  const chips = jd.slice(0, 3).map(j => `<i class="${j.sudah ? 'ok' : ''}" title="Kelas ${esc(j.kelas)}: jurnal ${j.sudah ? 'sudah' : 'belum'} diisi">${esc(j.kelas)}</i>`).join('') + (jd.length > 3 ? `<i class="lagi">+${jd.length - 3}</i>` : '');
+  el.innerHTML = `
+    <div class="rk-panel"><span class="rk-label">Ringkasan hari ini</span>
+      <div class="rk-body"><div class="rk-ring" title="Kelengkapan nilai seluruh kelas Anda">${cincin}<small>nilai lengkap</small></div>
+        <div class="rk-rows">
+          ${baris('', 'calendar', 'putih', teksJadwal, chips ? `<span class="rk-chips">${chips}</span>` : '')}
+          ${baris(jd.length ? jurnalHref : '', belum.length ? 'book-open' : 'circle-check', belum.length ? 'amber' : 'hijau', teksJurnal)}
+          ${baris('#/perkembangan', k.bawah_kkm ? 'triangle-alert' : 'smile', k.bawah_kkm ? 'merah' : 'hijau', teksKkm)}
+        </div></div></div>
+    <div class="rk-pills">
+      ${jd.length ? `<a class="rk-pill ${belum.length ? 'amber' : 'hijau'}" href="${jurnalHref}">${ic(belum.length ? 'book-open' : 'circle-check', 'ic-xs')} ${belum.length ? `${belum.length} jurnal belum diisi` : 'Jurnal lengkap'}</a>` : `<span class="rk-pill">${ic('calendar', 'ic-xs')} ${teksJadwal}</span>`}
+      <a class="rk-pill ${k.bawah_kkm ? 'merah' : 'hijau'}" href="#/perkembangan">${ic(k.bawah_kkm ? 'triangle-alert' : 'smile', 'ic-xs')} ${k.bawah_kkm ? `${k.bawah_kkm} di bawah KKM` : 'Semua ≥ KKM'}</a>
+    </div>`;
+}
+
 // ---------------------------------------------------------------- BERANDA
 PAGES.beranda = {
   title: 'Beranda',
@@ -78,9 +117,10 @@ PAGES.beranda = {
     const pairs = pairsTulis(), ta = S.boot.ta_aktif;
     const st = { ta_id: ta ? ta.ta_id : '', kelas_id: '', mapel_id: '', dari: '', sampai: '' };
     v.innerHTML = `
-      <section class="banner">
-        <div><h1>${sapaanHtml(false).judul}</h1><p>${hariTanggal(S.today)} · ${esc(taLabel(ta))}</p>${sapaanHtml(false).semangat}</div>
-        <div class="banner-actions"><a class="btn btn-primary" href="#/jurnal">${ic('book-open', 'ic-sm')} Isi Jurnal</a><a class="btn btn-outline-light" href="#/nilai">${ic('notebook-pen', 'ic-sm')} Input Nilai</a></div>
+      <section class="banner banner-ringkas">
+        <div class="banner-kiri"><h1>${sapaanHtml(false).judul}</h1><p>${hariTanggal(S.today)}${tglHijriah(S.today)} · ${esc(taLabel(ta))}</p>${sapaanHtml(false).semangat}
+          <div class="banner-actions"><a class="btn btn-primary" href="#/jurnal">${ic('book-open', 'ic-sm')} Isi Jurnal</a><a class="btn btn-outline-light" href="#/nilai">${ic('notebook-pen', 'ic-sm')} Input Nilai</a></div></div>
+        ${pairs.length ? `<aside class="ringkas" id="b-ringkas" aria-label="Ringkasan hari ini"><div class="rk-skel"></div><div class="rk-skel"></div><div class="rk-skel"></div></aside>` : ''}
       </section>
       ${pairs.length ? `<div class="card mb"><div class="filter-card">
         <div class="field"><label>Tahun Ajaran</label><select class="select" id="f-ta">${opts(S.boot.ta_list, 'ta_id', t => `${t.tahun_ajaran} ${t.semester}`, st.ta_id)}</select></div>
@@ -95,7 +135,9 @@ PAGES.beranda = {
       $('#dash-body').innerHTML = skelKpis(8) + `<div class="grid g-2 mt">${skelBlock(300)}${skelBlock(300)}</div>`;
       const r = await api('dash.guru', st);
       if (!ctx.alive()) return;
-      if (!r.success) { $('#dash-body').innerHTML = errorBox(r.message, muat); return; }
+      if (!r.success) { $('#dash-body').innerHTML = errorBox(r.message, muat); const rk = $('#b-ringkas'); if (rk && !rk.querySelector('.rk-panel')) rk.remove(); return; }
+      // ringkasan banner = keadaan hari ini, jadi hanya diisi dari data tanpa filter
+      if (!st.kelas_id && !st.mapel_id && !st.dari && !st.sampai && st.ta_id === (ta ? ta.ta_id : '')) isiRingkasan(r.data);
       this.gambar(r.data);
     };
     $('#f-go').onclick = () => { st.ta_id = $('#f-ta').value; st.kelas_id = $('#f-kelas').value; st.mapel_id = $('#f-mapel').value; st.dari = $('#f-dari').value; st.sampai = $('#f-sampai').value; muat(); };
