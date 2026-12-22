@@ -36,7 +36,7 @@ PAGES.dashboard = {
           <div class="banner-actions"><a class="btn btn-primary" href="#/siswa?impor=1">${ic('file-up', 'ic-sm')} Impor Siswa</a><button class="btn btn-outline-light" id="d-jurnal">${ic('book-open', 'ic-sm')} Pantau Jurnal</button></div></div>
         <aside class="ringkas" id="b-ringkas" aria-label="Ringkasan hari ini"><div class="rk-skel"></div><div class="rk-skel"></div><div class="rk-skel"></div></aside>
       </section>
-      <div class="card mb" style="padding:16px 20px"><div class="flex flex-wrap" style="gap:12px"><span class="muted flex">${ic('filter', 'ic-sm')} Filter:</span>
+      <div class="card mb saring" style="padding:16px 20px"><button class="btn btn-outline saring-tog" type="button" aria-expanded="false"><span class="flex">${ic('filter', 'ic-sm')} Saring data</span>${ic('chevron-down', 'ic-sm')}</button><div class="flex flex-wrap saring-isi" style="gap:12px"><span class="muted flex hide-m">${ic('filter', 'ic-sm')} Filter:</span>
         <select class="select" id="d-ta" style="width:auto;min-width:200px">${opts(S.boot.ta_list, 'ta_id', t => `Tahun Ajaran ${t.tahun_ajaran} (${t.semester})`, st.ta_id)}</select>
         <select class="select" id="d-tk" style="width:auto;min-width:170px"><option value="">Semua Tingkat Kelas</option><option value="7">Kelas 7</option><option value="8">Kelas 8</option><option value="9">Kelas 9</option></select>
         <select class="select" id="d-mp" style="width:auto;min-width:190px">${opts(S.boot.mapel, 'mapel_id', 'nama_mapel', '', 'Semua Mata Pelajaran')}</select>
@@ -52,6 +52,7 @@ PAGES.dashboard = {
       if (!st.tingkat && !st.mapel_id && st.ta_id === (ta ? ta.ta_id : '')) isiRingkasanKurikulum(r.data);
       this.gambar(r.data, st);
     };
+    pasangSaring(v);
     ['d-ta', 'd-tk', 'd-mp'].forEach(id => $('#' + id).onchange = () => { st.ta_id = $('#d-ta').value; st.tingkat = $('#d-tk').value; st.mapel_id = $('#d-mp').value; muat(); });
     $('#d-jurnal').onclick = () => pantauJurnal();
     await muat();
@@ -147,9 +148,9 @@ PAGES.guru = {
     const gambar = () => {
       const q = st.q.toLowerCase();
       const list = st.list.filter(g => (!q || (g.nama + ' ' + g.email).toLowerCase().includes(q)) && (!st.status || (st.status === 'baru' ? g.baru : st.status === 'reset' ? g.minta_reset : g.status === st.status)));
-      $('#g-body').innerHTML = list.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Guru</th><th>Email</th><th>Mapel</th><th>Kelas</th><th>Tanggal Daftar</th><th>Login Terakhir</th><th class="n">Status</th><th class="n">Aksi</th></tr></thead><tbody>
+      $('#g-body').innerHTML = list.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Guru</th><th class="hide-m">Email</th><th>Mapel</th><th>Kelas</th><th class="hide-m">Tanggal Daftar</th><th class="hide-m">Login Terakhir</th><th class="n">Status</th><th class="n">Aksi</th></tr></thead><tbody>
         ${list.map(g => `<tr data-u="${g.user_id}"><td><div class="person">${avatar(g.nama)}<div><b>${esc(g.nama)} ${g.baru ? badge('Baru', 'b-lime') : ''} ${g.minta_reset ? badge('Minta reset', 'b-warning') : ''}</b><small>${g.peran === 'KURIKULUM' ? '<b style="display:inline;color:#A15F0C">Kurikulum</b> · ' : ''}${g.nip ? 'NIP. ' + esc(g.nip) : 'NIP belum diisi'}${g.wali.length ? ' · Wali ' + esc(g.wali.join(', ')) : ''}</small></div></div></td>
-          <td class="muted">${esc(g.email)}</td><td style="font-size:13px">${esc(g.mapel.join(', ') || '-')}</td><td style="font-size:13px">${esc(g.kelas.join(', ') || '-')}</td><td class="muted nowrap">${tglPendek(g.dibuat_pada)}</td><td class="muted nowrap">${g.login_terakhir ? waktuPendek(g.login_terakhir) : 'Belum pernah'}</td>
+          <td class="muted hide-m">${esc(g.email)}</td><td style="font-size:13px">${esc(g.mapel.join(', ') || '-')}</td><td style="font-size:13px">${esc(g.kelas.join(', ') || '-')}</td><td class="muted nowrap hide-m">${tglPendek(g.dibuat_pada)}</td><td class="muted nowrap hide-m">${g.login_terakhir ? waktuPendek(g.login_terakhir) : 'Belum pernah'}</td>
           <td class="n"><label class="switch" title="${g.status}"><input type="checkbox" data-sw ${g.status === 'Aktif' ? 'checked' : ''} ${g.user_id === S.user.user_id ? 'disabled' : ''}><span></span></label></td>
           <td class="n"><button class="btn btn-ghost btn-icon sm" data-m aria-label="Aksi">${ic('ellipsis-vertical', 'ic-sm')}</button></td></tr>`).join('')}</tbody></table></div><div class="tbl-foot"><span>${list.length} dari ${st.list.length} akun</span></div>`
         : empty({ icon: 'users', title: 'Tidak ada guru yang cocok' });
@@ -223,8 +224,8 @@ PAGES.siswa = {
       const list = (S.boot.siswa || []).filter(s => (!st.kelas_id || s.kelas_id === st.kelas_id) && (!st.status || s.status === st.status) && (!q || (s.nama + ' ' + s.nis + ' ' + s.nisn).toLowerCase().includes(q)))
         .sort((a, b) => urutKelas(kelasById(a.kelas_id) || {}, kelasById(b.kelas_id) || {}) || a.nama.localeCompare(b.nama));
       const tampil = list.slice(0, 400);
-      $('#s-body').innerHTML = list.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>No</th><th>NIS</th><th>NISN</th><th>Nama Siswa</th><th class="n">L/P</th><th>Kelas</th><th>Orang Tua</th><th>No. WA</th><th>Status</th><th class="n">Aksi</th></tr></thead><tbody>
-        ${tampil.map((s, i) => `<tr><td class="muted">${i + 1}</td><td class="tnum">${esc(s.nis)}</td><td class="muted tnum">${esc(s.nisn || '-')}</td><td class="b">${esc(s.nama)}</td><td class="n">${esc(s.jk)}</td><td>${badge(namaKelas(s.kelas_id), 'b-lime')}</td><td class="muted">${esc(s.nama_ortu || '-')}</td><td class="tnum">${s.wa_ortu ? esc(s.wa_ortu) : '<span class="danger-text">Kosong</span>'}</td><td>${badge(s.status, s.status === 'Aktif' ? 'b-success' : 'b-gray')}</td>
+      $('#s-body').innerHTML = list.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th class="hide-m">No</th><th>NIS</th><th class="hide-m">NISN</th><th>Nama Siswa</th><th class="n">L/P</th><th>Kelas</th><th class="hide-m">Orang Tua</th><th>No. WA</th><th>Status</th><th class="n">Aksi</th></tr></thead><tbody>
+        ${tampil.map((s, i) => `<tr><td class="muted hide-m">${i + 1}</td><td class="tnum">${esc(s.nis)}</td><td class="muted tnum hide-m">${esc(s.nisn || '-')}</td><td class="b">${esc(s.nama)}</td><td class="n">${esc(s.jk)}</td><td>${badge(namaKelas(s.kelas_id), 'b-lime')}</td><td class="muted hide-m">${esc(s.nama_ortu || '-')}</td><td class="tnum">${s.wa_ortu ? esc(s.wa_ortu) : '<span class="danger-text">Kosong</span>'}</td><td>${badge(s.status, s.status === 'Aktif' ? 'b-success' : 'b-gray')}</td>
           <td class="n nowrap"><button class="btn btn-ghost btn-icon sm" data-e="${s.siswa_id}" title="Ubah">${ic('pencil', 'ic-sm')}</button><button class="btn btn-ghost btn-icon sm" data-d="${s.siswa_id}" title="Hapus">${ic('trash-2', 'ic-sm')}</button></td></tr>`).join('')}</tbody></table></div>
         <div class="tbl-foot"><span>${list.length} siswa${list.length > tampil.length ? ` (menampilkan ${tampil.length} pertama — gunakan filter)` : ''}</span><span>${list.filter(s => !s.wa_ortu).length} tanpa nomor WA</span></div>`
         : empty({ icon: 'graduation-cap', title: (S.boot.siswa || []).length ? 'Tidak ada siswa yang cocok' : 'Belum ada data siswa', text: 'Impor data siswa sekaligus dari file Excel.', action: `<button class="btn btn-primary" onclick="document.getElementById('s-imp').click()">${ic('file-up', 'ic-sm')} Impor Excel</button>` });
@@ -361,9 +362,9 @@ PAGES.master = {
       h = `<div class="card"><div class="card-head"><div><h3 class="card-title">Mata Pelajaran &amp; KKM</h3><p class="card-sub">KKM dipakai untuk status tuntas dan batas nilai remedial.</p></div></div><div class="table-wrap"><table class="tbl"><thead><tr><th class="n">Urutan</th><th>Mata Pelajaran</th><th class="n">KKM</th><th class="n">Materi</th><th class="n">Aksi</th></tr></thead><tbody>
         ${list.map(m => `<tr><td class="n muted">${m.urutan}</td><td class="b">${esc(m.nama_mapel)}</td><td class="n"><span class="badge b-lime">${m.kkm}</span></td><td class="n">${S.boot.materi.filter(x => x.mapel_id === m.mapel_id).length}</td><td class="n nowrap">${tombol(m.mapel_id, 'mapel')}</td></tr>`).join('')}</tbody></table></div></div>`;
     } else if (st.tab === 'materi') {
-      const list = materiMapel(st.fMapel, st.fTingkat);
-      h = `<div class="card"><div class="card-head"><div><h3 class="card-title">Materi / Bab</h3><p class="card-sub">Dasar grafik kelemahan siswa per materi. Guru juga bisa menambah materi dari halaman Input Nilai.</p></div>
-        <div class="flex"><select class="select" id="mt-m" style="height:40px;width:200px">${opts(S.boot.mapel, 'mapel_id', 'nama_mapel', st.fMapel)}</select><select class="select" id="mt-t" style="height:40px;width:120px">${opts([7, 8, 9].map(t => ({ v: t, l: 'Kelas ' + t })), 'v', 'l', st.fTingkat)}</select></div></div>
+      const list = materiMapel(st.fMapel, st.fTingkat).filter(m => !st.fSem || m.semester === st.fSem || !m.semester);
+      h = `<div class="card"><div class="card-head"><div><h3 class="card-title">Materi / Bab</h3><p class="card-sub">Dasar grafik kelemahan siswa per materi. Guru juga bisa menambah materi dari halaman Input Nilai. Materi semester aktif tampil paling atas di pilihan guru.</p></div>
+        <div class="flex flex-wrap" style="gap:8px"><select class="select" id="mt-m" style="height:40px;width:200px">${opts(S.boot.mapel, 'mapel_id', 'nama_mapel', st.fMapel)}</select><select class="select" id="mt-t" style="height:40px;width:120px">${opts([7, 8, 9].map(t => ({ v: t, l: 'Kelas ' + t })), 'v', 'l', st.fTingkat)}</select><select class="select" id="mt-s" style="height:40px;width:170px">${opts([{ v: '', l: 'Semua semester' }, { v: 'Ganjil', l: 'Ganjil' }, { v: 'Genap', l: 'Genap' }], 'v', 'l', st.fSem || '')}</select></div></div>
         ${list.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th class="n">Urutan</th><th>Nama Materi</th><th>Semester</th><th class="n">Aksi</th></tr></thead><tbody>${list.map(m => `<tr><td class="n muted">${m.urutan}</td><td class="b">${esc(m.nama_materi)}</td><td class="muted">${esc(m.semester || '-')}</td><td class="n nowrap">${tombol(m.materi_id, 'materi')}</td></tr>`).join('')}</tbody></table></div>` : empty({ icon: 'layers', title: 'Belum ada materi', text: 'Tambahkan materi dengan tombol "Tambah".' })}</div>`;
     } else {
       const ta = S.boot.ta_aktif, libur = (S.boot.libur || []).slice().sort((a, b) => a.tanggal.localeCompare(b.tanggal));
@@ -371,6 +372,7 @@ PAGES.master = {
       if (ta) { const hs = String(S.boot.pengaturan.hari_sekolah).split(',').map(Number); for (let t = ta.tgl_mulai; t <= ta.tgl_selesai; t = tambahHari(t, 1)) if (hs.includes(weekday(t)) && !libur.some(l => l.tanggal === t)) efektif++; }
       const liburTa = ta ? libur.filter(l => l.tanggal >= ta.tgl_mulai && l.tanggal <= ta.tgl_selesai).length : 0;
       h = `<div class="grid g-3 mb">${kpi({ label: 'Tahun Ajaran Aktif', value: `<span style="font-size:22px">${esc(ta ? ta.tahun_ajaran : '-')}<br><span style="font-size:16px">(${esc(ta ? ta.semester : '-')})</span></span>`, icon: 'calendar', chip: 'chip-mint' })}${kpi({ label: 'Hari Efektif Belajar', value: efektif + ' <span style="font-size:16px">Hari</span>', icon: 'calendar-check', chip: 'chip-lime' })}${kpi({ label: 'Hari Libur Terjadwal', value: liburTa + ' <span style="font-size:16px">Hari</span>', icon: 'tree-palm', chip: 'chip-amber' })}</div>
+        <div class="note info mb">${ic('calendar-sync', 'ic-sm')}<span>Untuk pindah ke semester berikutnya, gunakan menu <a href="#/semester"><b>Pergantian Semester</b></a>: ada cek kesiapan, salin jadwal &amp; bobot, dan kenaikan kelas sekaligus. Tab ini untuk memperbaiki tanggal atau mengaktifkan kembali semester bila terlanjur.</span></div>
         <div class="card"><div class="card-head"><div><h3 class="card-title">Daftar Tahun Ajaran</h3><p class="card-sub">Pilih baris untuk mengubah periode atau status tahun ajaran.</p></div><span class="muted">Total: ${S.boot.ta_list.length} periode</span></div>
           <div class="table-wrap"><table class="tbl"><thead><tr><th>Tahun Ajaran</th><th>Semester</th><th>Periode Efektif</th><th>Status</th><th class="n">Aksi</th></tr></thead><tbody>
           ${S.boot.ta_list.map(t => `<tr style="${t.status === 'Aktif' ? 'background:#FEF8EC' : ''}"><td class="b">${esc(t.tahun_ajaran)}</td><td>${esc(t.semester)}</td><td class="muted">${tglPendek(t.tgl_mulai)} – ${tglPendek(t.tgl_selesai)}</td><td>${t.status === 'Aktif' ? `<span class="badge b-success"><span class="dot green"></span> Aktif</span>` : badge('Arsip')}</td><td class="n"><button class="btn btn-outline btn-sm" data-ed="${t.ta_id}">${ic('pencil', 'ic-xs')} Ubah</button></td></tr>`).join('')}</tbody></table></div></div>
@@ -381,7 +383,7 @@ PAGES.master = {
     $('#m-main').innerHTML = h;
     $$('#m-main [data-ed]').forEach(b => b.onclick = () => { const id = b.dataset.ed; st.edit = st.tab === 'kelas' ? S.boot.kelas.find(x => x.kelas_id === id) : st.tab === 'mapel' ? S.boot.mapel.find(x => x.mapel_id === id) : st.tab === 'materi' ? S.boot.materi.find(x => x.materi_id === id) : S.boot.ta_list.find(x => x.ta_id === id); this.editor(); if (window.innerWidth < 1100) $('#m-ed').scrollIntoView({ behavior: 'smooth' }); });
     $$('#m-main [data-del]').forEach(b => b.onclick = async () => { if (!(await confirmDialog({ title: 'Hapus data ini?', icon: 'trash-2', chip: 'chip-rose', text: 'Data yang sudah dipakai di penilaian tidak bisa dihapus.', ok: 'Hapus', okCls: 'btn-danger' }))) return; const k = b.dataset.kind, r = await api(k + '.hapus', { [k + '_id']: b.dataset.del }); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { await App.muatUlang(); this.gambar(); } });
-    const mm = $('#mt-m'); if (mm) { mm.onchange = () => { st.fMapel = mm.value; this.gambar(); }; $('#mt-t').onchange = e => { st.fTingkat = e.target.value; this.gambar(); }; }
+    const mm = $('#mt-m'); if (mm) { mm.onchange = () => { st.fMapel = mm.value; this.gambar(); }; $('#mt-t').onchange = e => { st.fTingkat = e.target.value; this.gambar(); }; $('#mt-s').onchange = e => { st.fSem = e.target.value; this.gambar(); }; }
     const la = $('#lb-add'); if (la) la.onclick = async e => { const b = e.currentTarget; setBusy(b, true); const r = await api('libur.simpan', { tanggal: $('#lb-t').value, keterangan: $('#lb-k').value }); setBusy(b, false); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { await App.muatUlang(); this.gambar(); } };
     $$('[data-lb]').forEach(b => b.onclick = async () => { const r = await api('libur.hapus', { libur_id: b.dataset.lb }); toast(r.message); await App.muatUlang(); this.gambar(); });
     this.editor();
@@ -460,7 +462,7 @@ PAGES.log = {
   title: 'Jejak Audit',
   async render(v, p, ctx) {
     const st = { user_id: '', kategori: '', dari: '', sampai: '', data: null };
-    v.innerHTML = `<section class="banner"><div><div class="crumb" style="color:rgba(255,255,255,.7)">${esc(taLabel(S.boot.ta_aktif))}</div><h1>Jejak Audit</h1><p>Catatan perubahan nilai siswa, finalisasi rapor, dan pengelolaan akun guru secara transparan.</p></div><button class="btn btn-primary" id="lg-csv">${ic('download', 'ic-sm')} Ekspor CSV</button></section><div id="lg-body">${skelKpis()}</div>`;
+    v.innerHTML = `<section class="banner"><div><div class="crumb" style="color:rgba(255,255,255,.7)">${esc(taLabel(S.boot.ta_aktif))}</div><h1>Jejak Audit</h1><p>Catatan perubahan nilai siswa, finalisasi rapor, dan pengelolaan akun guru secara transparan.</p></div><button class="btn btn-outline" id="lg-csv">${ic('download', 'ic-sm')} Ekspor CSV</button></section><div id="lg-body">${skelKpis()}</div>`;
     const muat = async () => {
       const r = await api('log.list', st);
       if (!ctx.alive()) return;
@@ -535,7 +537,7 @@ PAGES.pengaturan = {
           <div class="form-grid"><div class="field"><label>Alamat aplikasi (GitHub Pages)</label><input class="input" data-k="app_url" value="${esc(s.app_url)}" placeholder="https://namaanda.github.io/sigma-istiqomah/"></div>
             <button class="btn btn-outline" id="pg-tes" style="justify-self:start">${ic('mail', 'ic-sm')} Kirim Email Uji ke ${esc(S.user.email)}</button></div></div>
       </div>
-      <div class="save-bar"><span class="muted flex">${ic('circle-check', 'ic-sm')} <span id="pg-stat">Semua perubahan tersimpan.</span></span><div class="flex"><button class="btn btn-outline" id="pg-batal">Batal</button><button class="btn btn-lime" id="pg-ok">${ic('save', 'ic-sm')} Simpan Pengaturan</button></div></div>`;
+      <div class="save-bar"><span class="muted flex">${ic('circle-check', 'ic-sm')} <span id="pg-stat">Semua perubahan tersimpan.</span></span><div class="flex"><button class="btn btn-outline" id="pg-batal">Batal</button><button class="btn btn-primary" id="pg-ok">${ic('save', 'ic-sm')} Simpan Pengaturan</button></div></div>`;
     let ubah = false;
     App.guard = () => ubah ? 'Pengaturan belum disimpan.' : null;
     const tanda = () => { ubah = true; $('#pg-stat').textContent = 'Ada perubahan yang belum disimpan.'; };
@@ -578,15 +580,16 @@ PAGES.semester = {
   },
   gambar(v, p, ctx, d) {
     const c = d.cek, nx = d.berikut, uji = !!d.aktif.uji_coba;
-    const siapNilai = c.nilai.final >= c.nilai.total, siapBobot = c.bobot.final >= c.bobot.total, siapAju = !c.pengajuan, siap = siapNilai && siapBobot && siapAju;
+    const siapNilai = c.nilai.final >= c.nilai.total, siapBobot = c.bobot.final >= c.bobot.total, siapAju = !c.pengajuan, siapWaktu = !d.berjalan, siap = siapNilai && siapBobot && siapAju && siapWaktu;
     // Semester uji coba: yang belum final tidak dianggap masalah — ditampilkan sebagai catatan evaluasi
-    const baris = (ok, ikon, judul, angka, ket, daftar) => `<div class="sm-cek ${ok ? 'ok' : uji ? 'info' : 'warn'}">
-      <span class="chipic sm ${ok ? 'chip-mint' : uji ? 'chip-blue' : 'chip-amber'}">${ic(ok ? 'circle-check' : ikon)}</span>
-      <div class="grow"><div class="flex between flex-wrap" style="gap:8px"><b>${judul}</b><span class="badge ${ok ? 'b-success' : uji ? 'b-gray' : 'b-warning'}">${angka}</span></div><p class="muted" style="margin:4px 0 0;font-size:13px">${ket}</p>${daftar || ''}</div></div>`;
+    const baris = (ok, ikon, judul, angka, ket, daftar, tegas) => { const lunak = uji && !tegas; return `<div class="sm-cek ${ok ? 'ok' : lunak ? 'info' : 'warn'}">
+      <span class="chipic sm ${ok ? 'chip-mint' : lunak ? 'chip-blue' : 'chip-amber'}">${ic(ok ? 'circle-check' : ikon)}</span>
+      <div class="grow"><div class="flex between flex-wrap" style="gap:8px"><b>${judul}</b><span class="badge ${ok ? 'b-success' : lunak ? 'b-gray' : 'b-warning'}">${angka}</span></div><p class="muted" style="margin:4px 0 0;font-size:13px">${ket}</p>${daftar || ''}</div></div>`; };
     const tabel = (list, kolom) => list.length ? `<details class="sm-detail"><summary>Lihat ${list.length} yang belum</summary><div class="table-wrap"><table class="tbl"><thead><tr>${kolom.map(k => `<th>${k[1]}</th>`).join('')}</tr></thead><tbody>${list.map(x => `<tr>${kolom.map(k => `<td>${esc(x[k[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : '';
     $('#sm-body').innerHTML = `<div class="grid g-main mb">
       <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-lime">${ic('clipboard-check')}</span><div><h3 class="card-title">${uji ? 'Catatan Uji Coba' : 'Cek Kesiapan'} ${esc(d.aktif.label)}</h3><p class="card-sub">${uji ? 'Semester uji coba: daftar ini untuk evaluasi, tidak menghalangi pindah semester' : 'Selesaikan yang masih kuning sebelum pindah semester'}</p></div></div></div>
         <div class="sm-list">
+          ${baris(siapWaktu, 'clock', 'Semester ini sudah selesai', siapWaktu ? 'Selesai' : 'Berjalan s.d. ' + tglPendek(d.aktif.tgl_selesai), siapWaktu ? `Periode ${esc(d.aktif.label)} berakhir ${tglPendek(d.aktif.tgl_selesai)}.` : `Setelah pindah, nilai, kehadiran, dan jurnal bertanggal sampai ${tglPendek(d.aktif.tgl_selesai)} tidak bisa diisi lagi. Sebaiknya pindah setelah rapor dibagikan.`, '', true)}
           ${baris(siapNilai, 'award', 'Nilai akhir rapor sudah final', `${c.nilai.final}/${c.nilai.total} kelas-mapel`, siapNilai ? 'Semua nilai akhir sudah difinalisasi guru.' : uji ? 'Bahan evaluasi: guru dan kelas yang belum sampai finalisasi selama uji coba.' : 'Nilai yang belum final tidak bisa difinalisasi lagi setelah semester berganti.', tabel(c.nilai.belum, [['guru', 'Guru'], ['mapel', 'Mapel'], ['kelas', 'Kelas'], ['status', 'Status']]))}
           ${baris(siapBobot, 'sliders-horizontal', 'Bobot nilai sudah final', `${c.bobot.final}/${c.bobot.total} guru-mapel`, siapBobot ? 'Semua guru sudah memfinalisasi bobot.' : uji ? 'Bahan evaluasi: di semester berikutnya bobot wajib final sebelum nilai akhir.' : 'Bobot wajib final sebelum nilai akhir bisa difinalisasi.', tabel(c.bobot.belum, [['guru', 'Guru'], ['mapel', 'Mapel']]))}
           ${baris(siapAju, 'file-pen-line', 'Tidak ada pengajuan yang menunggu', c.pengajuan ? `${c.pengajuan} menunggu` : 'Beres', siapAju ? 'Tidak ada pengajuan perubahan yang perlu diproses.' : 'Proses dulu di menu <a href="#/pengajuan">Pengajuan Nilai</a>.')}
@@ -597,33 +600,35 @@ PAGES.semester = {
         <div class="sm-tujuan"><small>Pindah ke</small><b>${esc(nx.semester)} ${esc(nx.tahun_ajaran)}</b></div>
         <div class="form-grid fg-2" style="margin-top:16px"><div class="field"><label>Tanggal mulai</label><input class="input" type="date" id="sm-mulai" value="${esc(nx.tgl_mulai)}"></div><div class="field"><label>Tanggal selesai</label><input class="input" type="date" id="sm-selesai" value="${esc(nx.tgl_selesai)}"></div></div>
         <label class="check" style="margin-top:6px;align-items:flex-start"><input type="checkbox" id="sm-salin" checked> <span>Salin mapel, kelas, jadwal mengajar &amp; bobot guru<br><span class="muted" style="font-size:13px">${d.salin.guru} guru • ${d.salin.penugasan} mapel-kelas • ${d.salin.jadwal} jadwal • ${d.salin.bobot} bobot</span></span></label>
+        ${d.naik ? `<label class="check" style="margin-top:10px;align-items:flex-start"><input type="checkbox" id="sm-naik" checked> <span>Sekalian <b>kenaikan kelas</b> (7→8, 8→9, kelas 9 lulus)<br><span class="muted" style="font-size:13px">${d.naik.naik} siswa naik • ${d.naik.lulus} siswa lulus${d.naik.lewat ? ` • <span class="warning-text">${d.naik.lewat} dilewati (kelas tujuan belum ada${d.naik.contoh_lewat.length ? ': ' + esc(d.naik.contoh_lewat.join(', ')) : ''})</span>` : ''}</span></span></label>` : ''}
         <ul class="sm-ket">
-          <li>${esc(d.aktif.label)} menjadi <b>arsip</b>: bisa dilihat, tidak bisa diubah.</li>
+          <li>${esc(d.aktif.label)} menjadi <b>arsip</b>: bisa dilihat, tidak bisa diubah.${d.naik ? ' Daftar siswa per kelas di arsip tetap seperti semester itu.' : ''}</li>
           <li>Bobot nilai terbawa tetapi <b>terbuka</b>; guru meninjau lalu menekan Finalisasi Bobot lagi.</li>
           <li>Guru bisa menyesuaikan jadwal baru di menu Profil Saya.</li>
         </ul>
-        <button class="btn btn-primary btn-block" id="sm-go" style="margin-top:8px">${ic('calendar-sync', 'ic-sm')} Pindah ke ${esc(nx.semester)} ${esc(nx.tahun_ajaran)}</button>
+        <button class="btn btn-dark btn-block" id="sm-go" style="margin-top:8px">${ic('calendar-sync', 'ic-sm')} Pindah ke ${esc(nx.semester)} ${esc(nx.tahun_ajaran)}</button>
       </div></div>
       <div class="card"><div class="card-head"><div><h3 class="card-title">Riwayat Semester</h3><p class="card-sub">Periode dan status setiap semester. Ubah tanggal atau aktifkan kembali di <a href="#/master">Data Master → Tahun Ajaran</a>.</p></div></div>
         <div class="table-wrap"><table class="tbl"><thead><tr><th>Semester</th><th>Periode</th><th>Status</th></tr></thead><tbody>
         ${d.riwayat.map(t => `<tr style="${t.status === 'Aktif' ? 'background:#FEF8EC' : ''}"><td class="b">${esc(t.label)}</td><td class="muted">${tglPendek(t.tgl_mulai)} – ${tglPendek(t.tgl_selesai)}</td><td>${t.status === 'Aktif' ? `<span class="badge b-success"><span class="dot green"></span> Aktif</span>` : badge('Arsip')}</td></tr>`).join('')}</tbody></table></div></div>`;
     $('#sm-go').onclick = async e => {
-      const btn = e.currentTarget, mulai = $('#sm-mulai').value, selesai = $('#sm-selesai').value, salin = $('#sm-salin').checked;
+      const btn = e.currentTarget, mulai = $('#sm-mulai').value, selesai = $('#sm-selesai').value, salin = $('#sm-salin').checked, naik = !!($('#sm-naik') && $('#sm-naik').checked);
       if (!mulai || !selesai || selesai <= mulai) { toast('Isi tanggal mulai dan selesai semester dengan benar.', 'warning'); return; }
       const sisa = [];
+      if (!siapWaktu && !uji) sisa.push(`<li>${esc(d.aktif.label)} masih berjalan sampai <b>${tglPendek(d.aktif.tgl_selesai)}</b></li>`);
       if (uji) { /* semester uji coba: tidak perlu peringatan */ }
       else if (!siapNilai) sisa.push(`<li><b>${c.nilai.total - c.nilai.final}</b> nilai akhir kelas-mapel belum final</li>`);
       if (!uji && !siapBobot) sisa.push(`<li><b>${c.bobot.total - c.bobot.final}</b> bobot guru-mapel belum final</li>`);
       if (!uji && !siapAju) sisa.push(`<li><b>${c.pengajuan}</b> pengajuan masih menunggu</li>`);
       const el = await confirmDialog({
         title: `Pindah ke ${nx.semester} ${nx.tahun_ajaran}?`, icon: 'calendar-sync', chip: sisa.length ? 'chip-amber' : 'chip-lime',
-        text: `Semester baru berlaku <b>${tglPendek(mulai)} – ${tglPendek(selesai)}</b>. ${esc(d.aktif.label)} menjadi arsip${uji ? ' (data uji coba tetap tersimpan untuk evaluasi)' : ''} dan tidak bisa diubah lagi.${salin ? ' Mapel, kelas, jadwal, dan bobot guru disalin; bobot perlu difinalisasi ulang.' : ' Guru mengatur mapel, kelas, dan jadwal dari awal di Profil Saya.'}`,
+        text: `Semester baru berlaku <b>${tglPendek(mulai)} – ${tglPendek(selesai)}</b>. ${esc(d.aktif.label)} menjadi arsip${uji ? ' (data uji coba tetap tersimpan untuk evaluasi)' : ''} dan tidak bisa diubah lagi.${salin ? ' Mapel, kelas, jadwal, dan bobot guru disalin; bobot perlu difinalisasi ulang.' : ' Guru mengatur mapel, kelas, dan jadwal dari awal di Profil Saya.'}${naik ? ` <b>${d.naik.naik} siswa naik kelas dan ${d.naik.lulus} siswa lulus.</b>` : ''}${uji && !siapWaktu ? `<br><br>Catatan: ${esc(d.aktif.label)} masih berjalan sampai ${tglPendek(d.aktif.tgl_selesai)}; tanggal sebelum itu tidak bisa diisi lagi setelah pindah.` : ''}`,
         extra: sisa.length ? `<div class="note warn" style="margin-top:14px">${ic('circle-alert', 'ic-sm')}<div>Masih ada yang belum selesai:<ul style="margin:6px 0 0;padding-left:18px">${sisa.join('')}</ul></div></div><label class="check" style="margin-top:12px"><input type="checkbox" id="sm-paham"> <span>Saya mengerti dan tetap ingin pindah semester</span></label>` : '',
         ok: 'Ya, Pindah Semester', returnEl: true, validate: el => { const cb = $('#sm-paham', el); if (cb && !cb.checked) { toast('Centang pernyataan dulu bila tetap ingin pindah.', 'warning'); return false; } return true; }
       });
       if (!el) return;
       setBusy(btn, true, 'Memindahkan…');
-      const r = await api('semester.ganti', { tahun_ajaran: nx.tahun_ajaran, semester: nx.semester, tgl_mulai: mulai, tgl_selesai: selesai, salin });
+      const r = await api('semester.ganti', { tahun_ajaran: nx.tahun_ajaran, semester: nx.semester, tgl_mulai: mulai, tgl_selesai: selesai, salin, naik_kelas: naik });
       if (!r.success) { setBusy(btn, false); toast(r.message, 'error', 7000); return; }
       await App.muatUlang();
       toast(r.message + (salin ? ` Disalin: ${r.data.salin.penugasan} mapel-kelas, ${r.data.salin.jadwal} jadwal, ${r.data.salin.bobot} bobot.` : ''), 'success', 8000);

@@ -14,6 +14,16 @@ const namaMapel = id => (mapelById(id) || {}).nama_mapel || '-';
 const kkmMapel = id => Number((mapelById(id) || {}).kkm) || 75;
 const taLabel = ta => ta ? `Semester ${ta.semester} ${ta.tahun_ajaran}` : '-';
 const siswaKelas = id => (S.boot.siswa || []).filter(s => s.kelas_id === id && s.status === 'Aktif').sort((a, b) => a.nama.localeCompare(b.nama));
+// Kartu "Saring data" yang dilipat di HP: ketuk untuk membuka/menutup
+function pasangSaring(root) {
+  $$('.saring', root).forEach(c => { const t = $('.saring-tog', c); if (t) t.onclick = () => { const b = c.classList.toggle('buka'); t.setAttribute('aria-expanded', b); }; });
+}
+// Materi semester aktif (atau tanpa semester) di depan; materi semester lain dipisah agar tidak tercampur saat dipilih
+const materiPerSemester = (mapel_id, tingkat) => {
+  const sem = (S.boot.ta_aktif || {}).semester || '', list = materiMapel(mapel_id, tingkat);
+  const kini = list.filter(m => !sem || !m.semester || m.semester === sem), lain = list.filter(m => !kini.includes(m));
+  return { kini, lain, sem, labelLain: [...new Set(lain.map(m => m.semester))].join('/') };
+};
 const materiMapel = (mapel_id, tingkat) => (S.boot.materi || []).filter(m => m.mapel_id === mapel_id && (!tingkat || String(m.tingkat) === String(tingkat))).sort((a, b) => (+a.urutan || 0) - (+b.urutan || 0));
 function urutKelas(a, b) { return (+a.tingkat - +b.tingkat) || String(a.nama_kelas).localeCompare(b.nama_kelas); }
 function pasanganUnik(list) { const m = {}; list.forEach(p => { m[p.kelas_id + '|' + p.mapel_id] = { kelas_id: p.kelas_id, mapel_id: p.mapel_id }; }); return Object.values(m); }
@@ -180,6 +190,7 @@ const App = {
   },
   sesiBerakhir(msg) {
     hapusBoot(); bersihkanCacheBaca();
+    const tr = $('#toast-root'); if (tr) tr.innerHTML = '';      // pesan milik akun sebelumnya tidak ikut terlihat
     Sesi.token = ''; S.boot = null; S.user = null;
     $('#app').hidden = true; $('#modal-root').innerHTML = '';
     Auth.tampil('login', msg || 'Sesi Anda berakhir. Silakan masuk kembali.');
@@ -188,6 +199,7 @@ const App = {
     if (this.guard && this.guard() && !(await confirmDialog({ title: 'Keluar dari aplikasi?', text: this.guard() }))) return;
     this.guard = null;
     hapusBoot(); bersihkanCacheBaca();
+    const tr = $('#toast-root'); if (tr) tr.innerHTML = '';
     Sesi.token = ''; S.boot = null; S.user = null; S.pick = {};
     $('#app').hidden = true; location.hash = '';
     Auth.tampil('login', 'Anda telah keluar.', true);

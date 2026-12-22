@@ -129,7 +129,7 @@ PAGES.beranda = {
           <div class="banner-actions"><a class="btn btn-primary" href="#/jurnal">${ic('book-open', 'ic-sm')} Isi Jurnal</a><a class="btn btn-outline-light" href="#/nilai">${ic('notebook-pen', 'ic-sm')} Input Nilai</a></div></div>
         ${pairs.length ? `<aside class="ringkas" id="b-ringkas" aria-label="Ringkasan hari ini"><div class="rk-skel"></div><div class="rk-skel"></div><div class="rk-skel"></div></aside>` : ''}
       </section>
-      ${pairs.length ? `<div class="card mb"><div class="filter-card">
+      ${pairs.length ? `<div class="card mb saring"><button class="btn btn-outline saring-tog" type="button" aria-expanded="false"><span class="flex">${ic('filter', 'ic-sm')} Saring data</span>${ic('chevron-down', 'ic-sm')}</button><div class="filter-card">
         <div class="field"><label>Tahun Ajaran</label><select class="select" id="f-ta">${opts(S.boot.ta_list, 'ta_id', t => `${t.tahun_ajaran} ${t.semester}`, st.ta_id)}</select></div>
         <div class="field"><label>Kelas</label><select class="select" id="f-kelas">${opts(kelasDari(pairs), 'kelas_id', k => k.nama_kelas, '', 'Semua Kelas')}</select></div>
         <div class="field"><label>Mapel</label><select class="select" id="f-mapel">${opts(mapelDari(pairs), 'mapel_id', 'nama_mapel', '', 'Semua Mapel')}</select></div>
@@ -147,6 +147,7 @@ PAGES.beranda = {
       if (!st.kelas_id && !st.mapel_id && !st.dari && !st.sampai && st.ta_id === (ta ? ta.ta_id : '')) isiRingkasan(r.data);
       this.gambar(r.data);
     };
+    pasangSaring(v);
     $('#f-go').onclick = () => { st.ta_id = $('#f-ta').value; st.kelas_id = $('#f-kelas').value; st.mapel_id = $('#f-mapel').value; st.dari = $('#f-dari').value; st.sampai = $('#f-sampai').value; muat(); };
     await muat();
   },
@@ -228,10 +229,14 @@ PAGES.nilai = {
   },
   tandaiJenis() { $$('#n-jenis button').forEach(b => b.classList.toggle('on', b.dataset.j === this.st.jenis)); },
   isiMateri() {
-    const st = this.st, k = kelasById(st.kelas_id), list = materiMapel(st.mapel_id, k && k.tingkat);
+    const st = this.st, k = kelasById(st.kelas_id), ms = materiPerSemester(st.mapel_id, k && k.tingkat), list = ms.kini.concat(ms.lain);
     if (st.materi_id && !list.some(m => m.materi_id === st.materi_id)) st.materi_id = '';
-    if (!st.materi_id && st.jenis !== 'UTS' && st.jenis !== 'UAS' && list.length) st.materi_id = (this._lastMateri && list.some(m => m.materi_id === this._lastMateri)) ? this._lastMateri : list[0].materi_id;
-    $('#n-materi').innerHTML = `<option value="">${st.jenis === 'UTS' || st.jenis === 'UAS' ? '— Semua materi (tanpa bab) —' : '— Pilih materi —'}</option>` + opts(list, 'materi_id', 'nama_materi', st.materi_id) + `<option value="__baru">+ Tambah materi baru…</option>`;
+    // pilihan otomatis hanya dari materi semester ini
+    if (!st.materi_id && st.jenis !== 'UTS' && st.jenis !== 'UAS' && ms.kini.length) st.materi_id = (this._lastMateri && ms.kini.some(m => m.materi_id === this._lastMateri)) ? this._lastMateri : ms.kini[0].materi_id;
+    const isi = ms.lain.length
+      ? (ms.kini.length ? `<optgroup label="Semester ${esc(ms.sem)}">${opts(ms.kini, 'materi_id', 'nama_materi', st.materi_id)}</optgroup>` : '') + `<optgroup label="Materi semester ${esc(ms.labelLain)} (sebelumnya)">${opts(ms.lain, 'materi_id', 'nama_materi', st.materi_id)}</optgroup>`
+      : opts(list, 'materi_id', 'nama_materi', st.materi_id);
+    $('#n-materi').innerHTML = `<option value="">${st.jenis === 'UTS' || st.jenis === 'UAS' ? '— Semua materi (tanpa bab) —' : '— Pilih materi —'}</option>` + isi + `<option value="__baru">+ Tambah materi baru…</option>`;
   },
   async tambahMateri() {
     const st = this.st, k = kelasById(st.kelas_id);
@@ -409,8 +414,8 @@ PAGES.kehadiran = {
     const sel = pilihPasangan(pairs, { kelas_id: p.get('kelas'), mapel_id: p.get('mapel') });
     const st = { kelas_id: sel.kelas_id, mapel_id: sel.mapel_id, tanggal: p.get('tanggal') || S.today, pertemuan_ke: 0, data: null, rows: {}, ubah: false };
     v.innerHTML = `
-      <div class="page-head"><div><h1 class="page-title">Kehadiran Siswa</h1><p class="page-sub">Catat dan kelola presensi harian siswa per pertemuan mata pelajaran.</p></div><button class="btn btn-primary" data-save>${ic('save', 'ic-sm')} Simpan Kehadiran</button></div>
-      <div class="card mb"><div class="form-grid fg-2" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <div class="page-head"><div><h1 class="page-title">Kehadiran Siswa</h1><p class="page-sub">Catat dan kelola presensi harian siswa per pertemuan mata pelajaran.</p></div></div>
+      <div class="card mb"><div class="form-grid fg-4">
         <div class="field"><label>Kelas</label><select class="select" data-pick="kelas"></select></div>
         <div class="field"><label>Mata Pelajaran</label><select class="select" data-pick="mapel"></select></div>
         <div class="field"><label>Tanggal</label><input class="input" type="date" id="h-tgl" max="${S.today}" value="${st.tanggal}"></div>
@@ -448,7 +453,7 @@ PAGES.kehadiran = {
         ${d.siswa.map((s, i) => `<div class="hadir-row" data-s="${s.siswa_id}"><div class="h-no muted">${i + 1}</div><div class="h-nis muted tnum">${esc(s.nis)}</div><div class="h-name">${esc(s.nama)}</div>
           <div class="h-hs"><div class="hs">${['H', 'S', 'I', 'A'].map(k => `<button type="button" class="${k} ${st.rows[s.siswa_id].status === k ? 'on' : ''}" data-k="${k}" ${bisa ? '' : 'disabled'} title="${{ H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Alpa' }[k]}">${k}</button>`).join('')}</div></div>
           <div class="h-ket"><input class="input" style="height:38px" placeholder="Tambah catatan..." value="${esc(st.rows[s.siswa_id].keterangan)}" ${bisa ? '' : 'disabled'} maxlength="200"></div></div>`).join('')}
-        <div class="tbl-foot"><span>Menampilkan <b>${d.siswa.length}</b> siswa kelas ${esc(namaKelas(st.kelas_id))}</span><button class="btn btn-primary" data-save ${bisa ? '' : 'disabled'}>${ic('save', 'ic-sm')} Simpan Kehadiran</button></div>`
+        <div class="tbl-foot lekat"><span>Menampilkan <b>${d.siswa.length}</b> siswa kelas ${esc(namaKelas(st.kelas_id))}</span><button class="btn btn-primary" data-save ${bisa ? '' : 'disabled'}>${ic('save', 'ic-sm')} Simpan Kehadiran</button></div>`
           : empty({ icon: 'users', title: 'Belum ada siswa di kelas ini' })}`;
       $$('.hadir-row', v).forEach(row => {
         const sid = row.dataset.s;
@@ -512,9 +517,9 @@ PAGES.bobot = {
     const final = m.status_bobot === 'Final', bisaUbah = !m.terkunci && !final;
     const aju = m.pengajuan, menunggu = !!(aju && aju.status === 'Menunggu');
     const catatanKur = aju && aju.catatan_proses ? ` Catatan kurikulum: <i>${esc(aju.catatan_proses)}</i>.` : '';
-    const aksi = m.terkunci ? `<button class="btn btn-lime" disabled>${ic('save', 'ic-sm')} Simpan Bobot</button>`
+    const aksi = m.terkunci ? `<button class="btn btn-outline" disabled>${ic('save', 'ic-sm')} Simpan Bobot</button>`
       : final ? (menunggu ? `<span class="badge b-warning" style="font-size:14px;padding:8px 16px">${ic('hourglass', 'ic-sm')} Menunggu persetujuan kurikulum</span>` : `<button class="btn btn-outline" data-aju>${ic('file-pen-line', 'ic-sm')} Ajukan Perubahan</button>`)
-      : `<button class="btn btn-lime" data-save>${ic('save', 'ic-sm')} Simpan Bobot</button><button class="btn btn-dark" data-final>${ic('lock', 'ic-sm')} Finalisasi Bobot</button>`;
+      : `<button class="btn btn-outline" data-save>${ic('save', 'ic-sm')} Simpan Bobot</button><button class="btn btn-dark" data-final>${ic('lock', 'ic-sm')} Finalisasi Bobot</button>`;
     const catatan = m.terkunci ? ''
       : final ? (menunggu ? `<div class="note info" style="grid-column:1/-1">${ic('info', 'ic-sm')}<span>Pengajuan perubahan dikirim ${tglPendek(aju.tgl_diajukan)}. Alasan: <i>${esc(aju.alasan)}</i></span></div>`
         : aju && aju.status === 'Ditolak' ? `<div class="note danger" style="grid-column:1/-1">${ic('circle-x', 'ic-sm')}<span>Pengajuan perubahan terakhir ditolak kurikulum.${catatanKur}</span></div>`

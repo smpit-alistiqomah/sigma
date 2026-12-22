@@ -130,7 +130,20 @@ function apiSiapkanBanyak(list) {
   return induk.then(() => hasil).catch(() => hasil);
 }
 
+// Coba ulang otomatis yang aman:
+//  • BUSY  — server sedang dipakai banyak guru dan permintaan belum dikerjakan sama sekali → dikirim ulang (maks. 2x)
+//  • NETWORK pada aksi baca — koneksi putus sesaat → dibaca ulang sekali
+// Aksi simpan yang putus di tengah jalan TIDAK dikirim ulang otomatis (agar tidak tersimpan ganda).
 async function apiKirim(action, data = {}, opts = {}) {
+  const baca = AKSI_BACA.has(action) || action === 'boot';
+  for (let coba = 0; ; coba++) {
+    const res = await apiKirimSekali(action, data, opts);
+    const ulang = !IS_DEMO && ((res.code === 'BUSY' && coba < 2) || (baca && res.code === 'NETWORK' && coba < 1));
+    if (!ulang) return res;
+    await new Promise(ok => setTimeout(ok, 1500 * (coba + 1)));
+  }
+}
+async function apiKirimSekali(action, data = {}, opts = {}) {
   const body = { action, token: Sesi.token, data };
   let res;
   try {
@@ -154,7 +167,7 @@ async function apiKirim(action, data = {}, opts = {}) {
       catch (e) { res = { success: false, message: 'Server mengirim jawaban yang tidak dikenal. Pastikan URL /exec benar dan sudah di-deploy ulang.' }; }
     }
   } catch (err) {
-    res = { success: false, code: 'NETWORK', message: err.name === 'AbortError' ? 'Server terlalu lama merespons. Coba lagi.' : 'Tidak bisa terhubung ke server. Periksa koneksi internet Anda.' };
+    res = { success: false, code: err.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK', message: err.name === 'AbortError' ? 'Server terlalu lama merespons. Coba lagi.' : 'Tidak bisa terhubung ke server. Periksa koneksi internet Anda.' };
   }
   if (!res || typeof res !== 'object') res = { success: false, message: 'Respons kosong dari server.' };
   if (res.code === 'AUTH' && !opts.silentAuth && (typeof App !== 'undefined')) { App.sesiBerakhir(res.message); }

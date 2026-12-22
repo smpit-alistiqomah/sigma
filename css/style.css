@@ -813,3 +813,89 @@ button.rk-pill { font: inherit; font-size: 12.5px; font-weight: 600; cursor: poi
 .sm-tujuan b { font-size: 22px; color: var(--text); }
 .sm-ket { margin: 12px 0 8px; padding-left: 18px; font-size: 13px; color: var(--text-2); line-height: 1.6; }
 .sm-cek.info { border-color: #BFDBFE; background: #EFF6FF; }
+/* Tab di HP: membungkus ke baris berikutnya agar semua tab terlihat (tanpa geser) */
+@media (max-width: 560px) { .tabs { flex-wrap: wrap; overflow-x: visible; } .tab { padding: 10px 12px; } }
+/* Kehadiran: 4 pilihan sejajar di laptop, 2 kolom di tablet/HP agar isian tidak terpotong */
+.fg-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .fg-4 { grid-template-columns: 1fr 1fr; } }
+
+/* =====================================================================
+   TATA LETAK SERAGAM
+   • Banner hijau hanya untuk halaman utama (Beranda Guru & Dashboard Kurikulum).
+   • Halaman lain memakai judul halaman yang sama: judul + keterangan di kiri, info semester & tombol di kanan.
+   • Di HP: judul lebih ringkas, isian berdampingan 2 kolom, tombol simpan menempel di bawah.
+   ===================================================================== */
+.banner:not(.banner-ringkas) { background: transparent; color: var(--text); padding: 0; border-radius: 0; margin-bottom: 22px; align-items: flex-end; overflow: visible; box-shadow: none; flex-wrap: wrap; }
+.banner:not(.banner-ringkas) > div:first-child { flex: 1 1 420px; min-width: 0; }
+.banner:not(.banner-ringkas) h1 { font-size: 28px; color: var(--text); margin: 0; letter-spacing: -.02em; line-height: 1.25; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.banner:not(.banner-ringkas) p { color: var(--text-2); font-size: 14.5px; margin: 4px 0 0; max-width: 72ch; }
+.banner:not(.banner-ringkas) .banner-chip { display: none; }
+.banner:not(.banner-ringkas) .crumb { color: var(--text-2) !important; }
+.banner:not(.banner-ringkas) .banner-box { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 7px 14px; display: inline-flex; align-items: center; gap: 6px; text-align: left; box-shadow: var(--shadow); }
+.banner:not(.banner-ringkas) .banner-box small { display: inline; color: var(--text-2); font-size: 12.5px; }
+.banner:not(.banner-ringkas) .banner-box b { font-size: 13.5px; color: var(--text); }
+.banner:not(.banner-ringkas) .banner-box svg { width: 16px; height: 16px; }
+.banner:not(.banner-ringkas) .banner-actions { margin-top: 0; }
+
+/* Judul halaman: tombol tetap di kanan walau keterangannya panjang */
+.page-head > div:first-child { flex: 1 1 420px; min-width: 0; }
+.page-sub { max-width: 72ch; }
+.head-actions { margin-left: auto; }
+
+/* Pilihan kelas & mapel di Nilai Akhir */
+.fg-pilih { display: grid; grid-template-columns: repeat(2, minmax(170px, 240px)); gap: 14px; }
+
+/* Tombol simpan kehadiran menempel di bawah daftar siswa */
+.tbl-foot.lekat { position: sticky; bottom: 0; z-index: 6; background: var(--surface); box-shadow: 0 -6px 16px rgba(22, 36, 12, .06); }
+
+/* ---------- Tombol: satu aturan untuk semua halaman ----------
+   Oranye  = tindakan utama (Simpan, Kirim, Buat)       — maksimal satu per bagian
+   Hijau tua = mengunci / permanen (Finalisasi, Pindah Semester)
+   Garis   = tindakan pendukung (Cetak, Unduh, Ekspor, Batal, Ajukan)
+   Urutan: pendukung di kiri, utama paling kanan (di HP: utama selebar layar di baris sendiri) */
+.btn-primary:hover { background: var(--lime); }
+.btn-lime { background: var(--lime-bright); }
+.btn-lime:hover { background: var(--lime); color: var(--primary); }
+.btn-dark:hover { color: #fff; }
+
+/* Saring data di Beranda & Dashboard: di HP dilipat agar ringkasan langsung terlihat */
+.saring-tog { display: none; }
+
+@media (max-width: 900px) {
+  .banner:not(.banner-ringkas) { padding: 0; margin-bottom: 18px; }
+  .banner:not(.banner-ringkas) h1 { font-size: 24px; }
+}
+@media (max-width: 560px) {
+  /* judul halaman ringkas */
+  .page-title, .banner:not(.banner-ringkas) h1 { font-size: 22px; }
+  .page-sub, .banner:not(.banner-ringkas) p { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .page-head { margin-bottom: 16px; gap: 12px; }
+  .banner:not(.banner-ringkas) { gap: 12px; }
+  .banner:not(.banner-ringkas) .banner-actions { width: 100%; }
+  .head-actions { margin-left: 0; }
+  /* isian berdampingan 2 kolom; Materi selebar layar */
+  .fg-5 { grid-template-columns: 1fr 1fr; }
+  .fg-5 > .field:nth-child(3) { grid-column: 1 / -1; }
+  .fg-pilih { grid-template-columns: 1fr 1fr; gap: 10px; }
+  /* pilihan & pencarian yang lebarnya ditulis langsung → ikut lebar layar (2 kolom, pencarian selebar layar) */
+  .view :is(.flex, .head-actions) > .select[style*="width"], .view :is(.flex, .head-actions) > .input[style*="width"] { flex: 1 1 calc(50% - 6px); width: auto !important; min-width: 0 !important; max-width: 100%; }
+  .view .flex > .flex { max-width: 100%; min-width: 0; }
+  .view :is(.flex, .head-actions) > .input-icon { flex: 1 1 100%; width: auto !important; min-width: 0 !important; }
+  /* tab Data Master membungkus */
+  .seg.light { flex-wrap: wrap; }
+  /* tombol simpan kehadiran di atas menu bawah */
+  .tbl-foot.lekat { bottom: calc(64px + env(safe-area-inset-bottom)); margin: 0 -18px -18px; padding: 12px 18px; }
+  .tbl-foot.lekat .btn { flex: 1; height: 46px; }
+  /* tombol di judul halaman: dua per baris, tombol utama (paling akhir) selebar layar bila ganjil */
+  .head-actions, .banner:not(.banner-ringkas) .banner-actions { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+  .head-actions .btn { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .head-actions > .btn:last-child:nth-child(odd) { flex-basis: 100%; }
+  .banner:not(.banner-ringkas) > .btn { width: 100%; }
+  .btn { padding: 0 14px; }
+  .tabs-box { display: flex; width: 100%; }
+  .tabs-box button { flex: 1; padding: 9px 8px; }
+  /* saring data dilipat */
+  .saring-tog { display: flex; width: 100%; justify-content: space-between; }
+  .saring:not(.buka) .filter-card, .saring:not(.buka) .saring-isi { display: none; }
+  .saring.buka .saring-tog { margin-bottom: 12px; }
+}

@@ -190,7 +190,7 @@ PAGES['nilai-akhir'] = {
       <div class="page-head"><div><h1 class="page-title">Nilai Akhir Rapor</h1><p class="page-sub">Rekap otomatis nilai tugas, ulangan harian, UTS, UAS, dan kehadiran berdasarkan bobot. Status ketuntasan KKM dan deskripsi capaian kompetensi.</p></div>
         <div class="head-actions" id="na-act"></div></div>
       <div class="card mb"><div class="flex between flex-wrap" style="gap:16px">
-        <div class="form-grid" style="grid-template-columns:repeat(2,minmax(170px,240px));gap:14px"><div class="field"><label>Kelas</label><select class="select" data-pick="kelas"></select></div><div class="field"><label>Mata Pelajaran</label><select class="select" data-pick="mapel"></select></div></div>
+        <div class="fg-pilih"><div class="field"><label>Kelas</label><select class="select" data-pick="kelas"></select></div><div class="field"><label>Mata Pelajaran</label><select class="select" data-pick="mapel"></select></div></div>
         <div class="seg" id="na-mode"><button data-m="UTS">Nilai UTS</button><button data-m="AKHIR">Nilai Akhir Semester</button></div></div>
         <div class="muted" style="font-size:13px;margin-top:14px" id="na-bobot"></div></div>
       <div id="na-body">${skelBlock(420)}</div>`;
@@ -223,7 +223,7 @@ PAGES['nilai-akhir'] = {
     const kurang = d.ringkas.kurang;
     $('#na-act').innerHTML = `<button class="btn btn-outline" id="na-print">${ic('printer', 'ic-sm')} Cetak</button><button class="btn btn-outline" id="na-xl">${ic('download', 'ic-sm')} Unduh Excel</button>
       ${final && bisa ? `<button class="btn btn-outline" id="na-aju" ${pg && pg.status === 'Menunggu' ? 'disabled' : ''}>${ic('file-pen-line', 'ic-sm')} Ajukan Perubahan</button>` : ''}
-      ${!final && bisa ? `<button class="btn btn-primary" id="na-fin">${ic('lock', 'ic-sm')} Finalisasi Nilai</button>` : ''}`;
+      ${!final && bisa ? `<button class="btn btn-dark" id="na-fin">${ic('lock', 'ic-sm')} Finalisasi Nilai</button>` : ''}`;
     const pesan = { Draft: 'Status: Draft. Lengkapi seluruh komponen nilai sebelum melakukan finalisasi rapor.', Final: `Status: Final sejak ${waktuPendek(d.final && d.final.tgl_final)}. Nilai terkunci; perubahan harus melalui pengajuan ke bagian kurikulum.`, Dibuka: 'Status: Dibuka kembali oleh bagian kurikulum. Perbaiki nilai lalu lakukan finalisasi ulang.' }[d.status];
     const sel = (v, kurangKey, r) => v === null || v === undefined ? (r.kurang.includes(kurangKey) ? badge('Belum lengkap', 'b-gray') : '-') : v;
     const editable = !final && bisa;
@@ -451,16 +451,21 @@ PAGES.jurnal = {
     const kelasUrut = kelas.filter(k => f.kelas_ids.includes(k.kelas_id));
     // Daftar materi: sama dengan Input Nilai, menurut tingkat kelas yang dipilih
     const tingkat = uniq((kelasUrut.length ? kelasUrut : kelas.slice(0, 1)).map(k => String(k.tingkat)));
-    const grupMateri = tingkat.map(t => ({ t, list: materiMapel(f.mapel_id, t) }));
+    const grupMateri = tingkat.map(t => { const ms = materiPerSemester(f.mapel_id, t); return { t, list: ms.kini.concat(ms.lain), kini: ms.kini, lain: ms.lain, sem: ms.sem, labelLain: ms.labelLain }; });
     const semuaMateri = grupMateri.flatMap(g => g.list);
     const dipilih = semuaMateri.find(m => m.materi_id === f.materi_id) || (f.materi ? semuaMateri.find(m => m.nama_materi === f.materi) : null);
     f.materi_id = dipilih ? dipilih.materi_id : '';
     // Teks materi lama hanya dipertahankan saat mengubah jurnal tersimpan; jurnal baru yang ganti mapel/kelas → pilih ulang
     if (!dipilih && !f.grup_id) f.materi = '';
     const lamaTeks = f.materi && !dipilih ? f.materi : '';
+    // materi semester ini di depan; materi semester lain diberi keterangan/kelompok tersendiri
+    const opsi = (list, ket) => list.map(m => `<option value="${m.materi_id}" ${m.materi_id === f.materi_id ? 'selected' : ''}>${esc(m.nama_materi)}${ket ? ' · ' + esc(m.semester) : ''}</option>`).join('');
+    const g0 = grupMateri[0];
     const opsiMateri = grupMateri.length > 1
-      ? grupMateri.map(g => `<optgroup label="Kelas ${esc(g.t)}">${g.list.map(m => `<option value="${m.materi_id}" ${m.materi_id === f.materi_id ? 'selected' : ''}>${esc(m.nama_materi)}</option>`).join('')}</optgroup>`).join('')
-      : (grupMateri[0] ? grupMateri[0].list : []).map(m => `<option value="${m.materi_id}" ${m.materi_id === f.materi_id ? 'selected' : ''}>${esc(m.nama_materi)}</option>`).join('');
+      ? grupMateri.map(g => `<optgroup label="Kelas ${esc(g.t)}">${opsi(g.kini)}${opsi(g.lain, true)}</optgroup>`).join('')
+      : !g0 ? '' : g0.lain.length
+        ? (g0.kini.length ? `<optgroup label="Semester ${esc(g0.sem)}">${opsi(g0.kini)}</optgroup>` : '') + `<optgroup label="Materi semester ${esc(g0.labelLain)} (sebelumnya)">${opsi(g0.lain)}</optgroup>`
+        : opsi(g0.list);
     $('#j-form').innerHTML = `
       <div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-lime">${ic('book-open')}</span><div><h3 class="card-title">${f.grup_id ? 'Ubah Jurnal Mengajar' : 'Form Jurnal Mengajar Harian'}</h3><p class="card-sub">Lengkapi detail pertemuan kelas yang telah dilaksanakan.</p></div></div>
         <div class="flex">${f.grup_id ? `<button class="btn btn-ghost btn-sm" id="j-batal">${ic('x', 'ic-sm')} Batal Ubah</button>` : ''}<button class="btn btn-outline" data-hadir>${ic('clipboard-check', 'ic-sm')} Isi Kehadiran</button></div></div>
@@ -632,7 +637,7 @@ PAGES.perwalian = {
       v.innerHTML = `
         <div class="page-head"><div><div class="flex flex-wrap" style="gap:12px"><h1 class="page-title">Rekap Kelas Perwalian — Kelas ${esc(d.kelas.nama_kelas)}</h1><span class="badge b-outline" style="padding:6px 12px">${ic('eye', 'ic-xs')} Hanya lihat</span></div>
           <p class="page-sub">${esc(d.ta_label)} • ${k.total} siswa terdaftar • Nilai belum final ditampilkan sebagai nilai sementara</p></div>
-          <div class="head-actions">${pilihan.length > 1 ? `<select class="select" id="pw-kelas" style="height:42px;width:150px">${opts(pilihan, 'kelas_id', x => 'Kelas ' + x.nama_kelas, st.kelas_id)}</select>` : ''}<button class="btn btn-outline" id="pw-print">${ic('printer', 'ic-sm')} Cetak Rekap</button><button class="btn btn-lime" id="pw-xl">${ic('download', 'ic-sm')} Unduh Excel</button></div></div>
+          <div class="head-actions">${pilihan.length > 1 ? `<select class="select" id="pw-kelas" style="height:42px;width:150px">${opts(pilihan, 'kelas_id', x => 'Kelas ' + x.nama_kelas, st.kelas_id)}</select>` : ''}<button class="btn btn-outline" id="pw-print">${ic('printer', 'ic-sm')} Cetak Rekap</button><button class="btn btn-outline" id="pw-xl">${ic('download', 'ic-sm')} Unduh Excel</button></div></div>
         <div class="grid g-4 mb">
           ${kpi({ alt: false, label: 'Total Siswa', value: k.total, icon: 'users', chip: 'chip-lime' })}${kpi({ label: 'Rata-rata Kelas', value: fmt(k.rata), icon: 'chart-column', chip: 'chip-blue' })}
           ${kpi({ label: 'Tuntas Semua Mapel', value: k.tuntas_semua, icon: 'circle-check', chip: 'chip-mint' })}${kpi({ label: 'Perlu Perhatian (>1 Mapel)', value: k.perhatian, icon: 'triangle-alert', chip: 'chip-rose', valueClass: k.perhatian ? 'danger-text' : '' })}
@@ -680,7 +685,7 @@ PAGES.arsip = {
     };
     v.innerHTML = `
       <section class="banner"><div><div class="flex flex-wrap" style="gap:12px;margin-bottom:6px"><h1 style="margin:0">Riwayat &amp; Arsip Akademik</h1><span class="badge" style="background:#fff;color:var(--text);padding:5px 12px">${ic('archive', 'ic-xs')} Arsip</span></div><p>Akses data nilai akhir beku, laporan PDF resmi, dan jurnal mengajar bulanan untuk keperluan administrasi dan bukti fisik dinas.</p></div>
-        <button class="btn btn-primary" id="ar-print">${ic('printer', 'ic-sm')} Cetak Bukti Fisik</button></section>
+        <button class="btn btn-outline" id="ar-print">${ic('printer', 'ic-sm')} Cetak Bukti Fisik</button></section>
       <div class="card mb"><div class="card-head"><div class="flex">${ic('filter')}<h3 class="card-title">Panel Pencarian Arsip</h3></div><span class="badge b-gray">Status Data: Arsip Terkunci (Hanya Baca)</span></div>
         <div class="filter-card">
           <div class="field"><label>Tahun Ajaran</label><select class="select" id="ar-th">${opts(tahun, null, null, st.tahun)}</select></div>

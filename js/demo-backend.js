@@ -371,7 +371,9 @@ var SCHEMA = {
   PengajuanPerubahan: ['pengajuan_id', 'final_id', 'user_id', 'alasan', 'status', 'diproses_oleh', 'tgl_diajukan', 'tgl_diproses', 'catatan_proses'],
   SnapshotNilai: ['snapshot_id', 'final_id', 'siswa_id', 'rata_tugas', 'rata_uh', 'nilai_uts', 'nilai_uas', 'persen_hadir', 'nilai_akhir', 'predikat', 'status', 'deskripsi', 'dibuat_pada', 'nilai_perbaikan', 'nilai_rapor'],
   RiwayatLaporan: ['laporan_id', 'siswa_id', 'user_id', 'mapel_id', 'ta_id', 'file_id', 'url', 'dibuat_pada', 'dikirim_wa_pada'],
-  LogAktivitas: ['log_id', 'waktu', 'user_id', 'nama_user', 'kategori', 'aksi', 'data', 'nilai_lama', 'nilai_baru']
+  LogAktivitas: ['log_id', 'waktu', 'user_id', 'nama_user', 'kategori', 'aksi', 'data', 'nilai_lama', 'nilai_baru'],
+  // Riwayat anggota kelas per semester (dicatat saat semester berganti / kenaikan kelas) agar arsip tetap menampilkan siswa yang benar
+  AnggotaKelas: ['anggota_id', 'ta_id', 'siswa_id', 'kelas_id']
 };
 
 // Pengaturan bawaan (Kelas C — aman ditampilkan)
@@ -554,9 +556,36 @@ function namaKelas_(id) { var k = by_('Kelas', 'kelas_id', id); return k ? k.nam
 function namaMapel_(id) { var m = by_('Mapel', 'mapel_id', id); return m ? m.nama_mapel : '-'; }
 function namaUser_(id) { var u = by_('Users', 'user_id', id); return u ? u.nama : '-'; }
 function kkm_(mapel_id) { var m = by_('Mapel', 'mapel_id', mapel_id); var k = m ? num_(m.kkm) : null; return k === null ? 75 : k; }
-function siswaKelas_(kelas_id) {
+function siswaKelas_(kelas_id, ta_id) {
+  // Semester arsip yang anggota kelasnya sudah dicatat → pakai daftar saat itu (siswa yang sudah naik kelas/lulus tetap muncul)
+  var ang = ta_id ? anggotaArsip_(ta_id) : null;
+  if (ang) return (ang[kelas_id] || []).map(function (id) { return by_('Siswa', 'siswa_id', id); }).filter(Boolean)
+    .sort(function (a, b) { return String(a.nama).localeCompare(String(b.nama)); });
   return (groupBy_('Siswa', 'kelas_id')[kelas_id] || []).filter(function (s) { return s.status === 'Aktif' || !s.status; })
     .slice().sort(function (a, b) { return String(a.nama).localeCompare(String(b.nama)); });
+}
+// kelas_id → [siswa_id] untuk semester arsip yang punya catatan anggota; null bila semester aktif / belum dicatat
+function anggotaArsip_(ta_id) {
+  var k = 'ang|' + ta_id;
+  if (_IDX[k] !== undefined) return _IDX[k];
+  var ta = by_('TahunAjaran', 'ta_id', ta_id), rows = ta && ta.status !== 'Aktif' ? groupBy_('AnggotaKelas', 'ta_id')[ta_id] || [] : [];
+  var m = null;
+  if (rows.length) { m = {}; rows.forEach(function (r) { (m[r.kelas_id] = m[r.kelas_id] || []).push(r.siswa_id); }); }
+  _IDX[k] = m; return m;
+}
+// Simpan daftar anggota kelas sebuah semester (sekali saja; catatan yang sudah ada tidak ditimpa)
+function catatAnggota_(ta_id) {
+  if (!ta_id || (groupBy_('AnggotaKelas', 'ta_id')[ta_id] || []).length) return 0;
+  var rows = all_('Siswa').filter(function (s) { return (s.status === 'Aktif' || !s.status) && s.kelas_id; })
+    .map(function (s) { return { anggota_id: id_('AGK'), ta_id: ta_id, siswa_id: s.siswa_id, kelas_id: s.kelas_id }; });
+  if (rows.length) ins_('AnggotaKelas', rows);
+  return rows.length;
+}
+// Tanggal yang termasuk periode semester lain yang sudah diarsipkan tidak dicatat ke semester aktif
+function cekTanggalSemester_(ta, tgl) {
+  if (!ta || !tgl || (tgl >= String(ta.tgl_mulai) && tgl <= String(ta.tgl_selesai))) return;
+  var lain = all_('TahunAjaran').filter(function (t) { return t.ta_id !== ta.ta_id && t.status !== 'Aktif' && tgl >= String(t.tgl_mulai) && tgl <= String(t.tgl_selesai); })[0];
+  if (lain) err_('Tanggal ' + tglIndo_(tgl) + ' termasuk ' + taLabel_(lain) + ' yang sudah diarsipkan. Pilih tanggal di ' + taLabel_(ta) + ' (mulai ' + tglIndo_(ta.tgl_mulai) + ').');
 }
 function urutKelas_(a, b) { return (num_(a.tingkat) - num_(b.tingkat)) || String(a.nama_kelas).localeCompare(String(b.nama_kelas)); }
 
@@ -943,7 +972,7 @@ function hitungRekap_(ta_id, kelas_id, mapel_id, mode, opts) {
   var akhir = mode === 'AKHIR', kls = akhir ? by_('Kelas', 'kelas_id', kelas_id) : null;   // Kelas hanya dibaca untuk nilai akhir semester
   var batas = akhir && kls ? batasRapor_(kls.tingkat) : null;
   var perbAll = akhir ? perbaikanKM_(ta_id, kelas_id, mapel_id) : { nilai: {}, tm: {} }, perb = perbAll.nilai, tmKM = perbAll.tm;
-  var rows = siswaKelas_(kelas_id).map(function (s) {
+  var rows = siswaKelas_(kelas_id, ta_id).map(function (s) {
     var comp = { TUGAS: [], UH: [], UTS: [], UAS: [] }, semua = [], perMateri = {}, series = {}, awal = {};
     pen.forEach(function (p) {
       sel++;
@@ -1018,7 +1047,7 @@ function apiNilaiLembar_(ctx, d) {
   var jml = groupBy_('Nilai', 'penilaian_id');
   return ok_({
     penilaian: pen, kkm: kkm_(d.mapel_id), aturan_remedial: setting_('aturan_remedial'),
-    siswa: siswaKelas_(d.kelas_id).map(function (s) { return { siswa_id: s.siswa_id, nis: s.nis, nama: s.nama }; }),
+    siswa: siswaKelas_(d.kelas_id, ta.ta_id).map(function (s) { return { siswa_id: s.siswa_id, nis: s.nis, nama: s.nama }; }),
     nilai: nilai, terkunci: pen ? terkunci_(d.kelas_id, d.mapel_id, ta.ta_id, pen.jenis) : terkunci_(d.kelas_id, d.mapel_id, ta.ta_id, d.jenis),
     bisa_tulis: ta.status === 'Aktif' && bisaTulis_(ctx.user, d.kelas_id, d.mapel_id, ta.ta_id),
     pertemuan_berikut: maxP + 1,
@@ -1034,6 +1063,7 @@ function apiNilaiSimpan_(ctx, d) {
   cekTulis_(ctx, h.kelas_id, h.mapel_id, ta);
   if (!JENIS_NILAI[h.jenis]) return fail_('Jenis penilaian tidak dikenal.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(h.tanggal))) return fail_('Tanggal penilaian tidak valid.');
+  cekTanggalSemester_(ta, String(h.tanggal));
   if (terkunci_(h.kelas_id, h.mapel_id, ta.ta_id, h.jenis)) return fail_('Nilai sudah difinalisasi dan terkunci. Ajukan perubahan ke bagian kurikulum.', 'LOCKED');
   var pen = h.penilaian_id ? by_('Penilaian', 'penilaian_id', h.penilaian_id) : cariPenilaian_(ta.ta_id, h);
   if (pen && pen.jenis === JENIS_PERBAIKAN) return fail_('Penilaian tidak ditemukan.');
@@ -1141,7 +1171,7 @@ function apiHadirLembar_(ctx, d) {
   var daftar = Object.keys(sesi).map(function (k) { return sesi[k]; }).sort(function (a, b) { return b.tanggal.localeCompare(a.tanggal); });
   var maxP = daftar.reduce(function (m, x) { return Math.max(m, x.pertemuan_ke || 0); }, 0);
   return ok_({
-    siswa: siswaKelas_(d.kelas_id).map(function (s) { return { siswa_id: s.siswa_id, nis: s.nis, nama: s.nama }; }),
+    siswa: siswaKelas_(d.kelas_id, ta.ta_id).map(function (s) { return { siswa_id: s.siswa_id, nis: s.nis, nama: s.nama }; }),
     data: map, tersimpan: Object.keys(map).length > 0, sesi: daftar, pertemuan_berikut: maxP + 1,
     bisa_tulis: ta.status === 'Aktif' && bisaTulis_(ctx.user, d.kelas_id, d.mapel_id, ta.ta_id) && !terkunci_(d.kelas_id, d.mapel_id, ta.ta_id, '')
   });
@@ -1151,6 +1181,7 @@ function apiHadirSimpan_(ctx, d) {
   cekTulis_(ctx, d.kelas_id, d.mapel_id, ta);
   if (terkunci_(d.kelas_id, d.mapel_id, ta.ta_id, '')) return fail_('Nilai akhir sudah final; kehadiran terkunci.', 'LOCKED');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.tanggal))) return fail_('Tanggal tidak valid.');
+  cekTanggalSemester_(ta, String(d.tanggal));
   var p = num_(d.pertemuan_ke) || 1;
   var kelasSiswa = {}; siswaKelas_(d.kelas_id).forEach(function (s) { kelasSiswa[s.siswa_id] = 1; });
   var ada = {};
@@ -1258,6 +1289,7 @@ function apiBobotAjukan_(ctx, d) {
   if (all_('PengajuanPerubahan').some(function (p) { return p.final_id === f.final_id && p.status === 'Menunggu'; })) return fail_('Masih ada pengajuan yang menunggu persetujuan.');
   ins_('PengajuanPerubahan', [{ pengajuan_id: id_('PGJ'), final_id: f.final_id, user_id: uid, alasan: alasan.slice(0, 800), status: 'Menunggu', diproses_oleh: '', tgl_diajukan: nowStr_(), tgl_diproses: '', catatan_proses: '' }]);
   log_(ctx, 'Pengajuan', 'Mengajukan perubahan bobot nilai ' + nm, alasan.slice(0, 120));
+  emailPengajuanBaru_(ctx, 'bobot nilai ' + nm, alasan, ta);
   return ok_(infoBobotFinal_(uid, d.mapel_id, ta.ta_id), 'Pengajuan perubahan bobot terkirim ke bagian kurikulum.');
 }
 
@@ -1375,6 +1407,12 @@ function apiRekapPerbaikan_(ctx, d) {
 function emailKurikulum_() {
   return all_('Users').filter(function (u) { return u.peran === 'KURIKULUM' && u.status === 'Aktif' && emailValid_(u.email); }).map(function (u) { return u.email; });
 }
+// Kurikulum langsung tahu ada pengajuan baru (selain angka di menu Pengajuan Nilai)
+function emailPengajuanBaru_(ctx, judul, alasan, ta) {
+  kirimEmail_(emailKurikulum_(), '[SIGMA] Pengajuan perubahan ' + judul,
+    tplEmail_('Pengajuan perubahan baru', '<p><b>' + esc_(ctx.user.nama) + '</b> mengajukan perubahan <b>' + esc_(judul) + '</b> (' + esc_(taLabel_(ta)) + ').</p><p>Alasan: <i>' + esc_(alasan.slice(0, 400)) + '</i></p><p>Setujui atau tolak di menu Pengajuan Nilai.</p>',
+      'Tinjau Pengajuan', setting_('app_url') ? setting_('app_url') + '#/pengajuan' : ''));
+}
 function apiFinalisasi_(ctx, d) {
   var ta = resolveTa_(d); assertTaAktif_(ta);
   cekTulis_(ctx, d.kelas_id, d.mapel_id, ta);
@@ -1413,7 +1451,9 @@ function apiAjukan_(ctx, d) {
   var alasan = str_(d.alasan); if (alasan.length < 10) return fail_('Tuliskan alasan perubahan minimal 10 karakter.');
   if (all_('PengajuanPerubahan').some(function (p) { return p.final_id === f.final_id && p.status === 'Menunggu'; })) return fail_('Masih ada pengajuan yang menunggu persetujuan.');
   ins_('PengajuanPerubahan', [{ pengajuan_id: id_('PGJ'), final_id: f.final_id, user_id: ctx.user.user_id, alasan: alasan.slice(0, 800), status: 'Menunggu', diproses_oleh: '', tgl_diajukan: nowStr_(), tgl_diproses: '', catatan_proses: '' }]);
-  log_(ctx, 'Pengajuan', 'Mengajukan perubahan ' + (d.mode === 'UTS' ? 'nilai UTS ' : 'nilai akhir ') + namaMapel_(d.mapel_id) + ' ' + namaKelas_(d.kelas_id), alasan.slice(0, 120));
+  var judulAju = (d.mode === 'UTS' ? 'nilai UTS ' : 'nilai akhir ') + namaMapel_(d.mapel_id) + ' ' + namaKelas_(d.kelas_id);
+  log_(ctx, 'Pengajuan', 'Mengajukan perubahan ' + judulAju, alasan.slice(0, 120));
+  emailPengajuanBaru_(ctx, judulAju, alasan, ta);
   return ok_(null, 'Pengajuan terkirim ke bagian kurikulum.');
 }
 
@@ -1509,7 +1549,7 @@ function apiLaporanDaftar_(ctx, d) {
   var ta = resolveTa_(d);
   cekBaca_(ctx, d.kelas_id, d.mapel_id, ta);
   var lap = all_('RiwayatLaporan').filter(function (l) { return l.mapel_id === d.mapel_id && l.ta_id === ta.ta_id; });
-  var siswa = siswaKelas_(d.kelas_id).map(function (s) {
+  var siswa = siswaKelas_(d.kelas_id, ta.ta_id).map(function (s) {
     var mine = lap.filter(function (l) { return l.siswa_id === s.siswa_id; }).sort(function (a, b) { return String(b.dibuat_pada).localeCompare(a.dibuat_pada); });
     var last = mine[0], terkirim = mine.filter(function (l) { return l.dikirim_wa_pada; })[0];
     return { siswa_id: s.siswa_id, nis: s.nis, nama: s.nama, wa_ok: waValid_(normWa_(s.wa_ortu)), terakhir: last ? last.dibuat_pada : '', status: terkirim ? 'Terkirim' : last ? 'Dibuat' : 'Belum', laporan_id: last ? last.laporan_id : '', url: last ? last.url : '' };
@@ -1624,6 +1664,7 @@ function apiJurnalSimpan_(ctx, d) {
   var uid = ctx.user.user_id;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.tanggal))) return fail_('Tanggal tidak valid.');
   if (d.tanggal > today_()) return fail_('Jurnal tidak bisa diisi untuk tanggal yang akan datang.');
+  cekTanggalSemester_(ta, String(d.tanggal));
   if (jurnalTerkunci_(uid, d.tanggal.slice(0, 7))) return fail_('Jurnal bulan ' + bulanIndo_(d.tanggal.slice(0, 7)) + ' sudah dikirim dan terkunci.', 'LOCKED');
   var kelasIds = uniq_(arr_(d.kelas_ids)); if (!kelasIds.length) return fail_('Pilih minimal satu kelas.');
   kelasIds.forEach(function (k) { cekTulis_(ctx, k, d.mapel_id, ta); });
@@ -1742,7 +1783,7 @@ function dataPerwalian_(ta, kelas_id) {
   var nilai = {}; mapel.forEach(function (m) { nilai[m.mapel_id] = nilaiMapelKelas_(ta, kelas_id, m.mapel_id); });
   var semua = [], tuntasSemua = 0, perhatian = [], tindak = [];
   var kls = by_('Kelas', 'kelas_id', kelas_id), batas = kls ? batasRapor_(kls.tingkat) : null;
-  var rows = siswaKelas_(kelas_id).map(function (s) {
+  var rows = siswaKelas_(kelas_id, ta.ta_id).map(function (s) {
     var v = {}, bawah = [], lengkap = true;
     mapel.forEach(function (m) {
       var x = nilai[m.mapel_id][s.siswa_id] || { v: null, final: false };
@@ -2238,6 +2279,14 @@ function apiSiswaImpor_(ctx, d) {
 }
 function apiNaikKelas_(ctx, d) {
   if (d.konfirmasi !== 'NAIK KELAS') return fail_('Ketik NAIK KELAS untuk konfirmasi.');
+  var ta = taAktif_(); if (ta) catatAnggota_(ta.ta_id);       // daftar kelas semester ini tetap tersimpan untuk arsip
+  var r = rencanaNaik_();
+  updMany_('Siswa', 'siswa_id', r.ubah);
+  log_(ctx, 'Data Siswa', 'Proses kenaikan kelas', 'Naik ' + r.naik + ' · Lulus ' + r.lulus + ' · Dilewati ' + r.lewat.length);
+  return ok_({ naik: r.naik, lulus: r.lulus, lewat: r.lewat }, r.naik + ' siswa naik kelas, ' + r.lulus + ' siswa lulus.' + (r.lewat.length ? ' ' + r.lewat.length + ' siswa dilewati karena kelas tujuan tidak ada.' : ''));
+}
+// Rencana kenaikan kelas (belum ditulis): 7→8, 8→9 dengan huruf kelas yang sama; kelas 9 → Lulus
+function rencanaNaik_() {
   var kelas = all_('Kelas'), ubah = [], naik = 0, lulus = 0, lewat = [];
   all_('Siswa').forEach(function (s) {
     if (s.status !== 'Aktif') return;
@@ -2250,9 +2299,7 @@ function apiNaikKelas_(ctx, d) {
     if (!tujuan) { lewat.push(s.nama); return; }
     ubah.push({ id: s.siswa_id, patch: { kelas_id: tujuan.kelas_id } }); naik++;
   });
-  updMany_('Siswa', 'siswa_id', ubah);
-  log_(ctx, 'Data Siswa', 'Proses kenaikan kelas', 'Naik ' + naik + ' · Lulus ' + lulus + ' · Dilewati ' + lewat.length);
-  return ok_({ naik: naik, lulus: lulus, lewat: lewat }, naik + ' siswa naik kelas, ' + lulus + ' siswa lulus.' + (lewat.length ? ' ' + lewat.length + ' siswa dilewati karena kelas tujuan tidak ada.' : ''));
+  return { ubah: ubah, naik: naik, lulus: lulus, lewat: lewat };
 }
 
 // ---------- Data master ----------
@@ -2391,6 +2438,7 @@ function apiSemesterCek_(ctx, d) {
       bobot: { final: Object.keys(gm).length - bobotBelum.length, total: Object.keys(gm).length, belum: bobotBelum.sort(urut) },
       pengajuan: menunggu
     },
+    berjalan: today_() <= String(ta.tgl_selesai), naik: nx.semester === 'Ganjil' ? (function () { var r = rencanaNaik_(); return { naik: r.naik, lulus: r.lulus, lewat: r.lewat.length, contoh_lewat: r.lewat.slice(0, 5) }; })() : null,
     salin: { guru: guru.length, penugasan: png.length, jadwal: all_('Jadwal').filter(function (j) { return j.ta_id === ta.ta_id; }).length, bobot: all_('Bobot').filter(function (b) { return b.ta_id === ta.ta_id; }).length },
     riwayat: riwayat, hari_ini: today_()
   });
@@ -2402,15 +2450,22 @@ function apiSemesterGanti_(ctx, d) {
   var mulai = str_(d.tgl_mulai), selesai = str_(d.tgl_selesai);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(mulai) || !/^\d{4}-\d{2}-\d{2}$/.test(selesai) || selesai <= mulai) return fail_('Tanggal mulai dan selesai semester tidak valid.');
   if (mulai <= String(lama.tgl_mulai)) return fail_('Tanggal mulai semester baru harus setelah ' + tglIndo_(lama.tgl_mulai) + '.');
+  catatAnggota_(lama.ta_id);                                 // arsip semester lama tetap menampilkan siswa yang benar
   var id = nx.ta_id;
   if (id) upd_('TahunAjaran', 'ta_id', id, { tgl_mulai: mulai, tgl_selesai: selesai, status: 'Aktif' });
   else { id = id_('TA'); ins_('TahunAjaran', [{ ta_id: id, tahun_ajaran: nx.tahun_ajaran, semester: nx.semester, tgl_mulai: mulai, tgl_selesai: selesai, status: 'Aktif' }]); }
   all_('TahunAjaran').forEach(function (t) { if (t.ta_id !== id && t.status === 'Aktif') upd_('TahunAjaran', 'ta_id', t.ta_id, { status: 'Arsip' }); });
   var hasil = d.salin === false || d.salin === 'false' ? { penugasan: 0, jadwal: 0, bobot: 0 } : salinKeTa_(lama.ta_id, id);
+  var naik = null;
+  if (nx.semester === 'Ganjil' && (d.naik_kelas === true || d.naik_kelas === 'true')) {
+    var rn = rencanaNaik_(); updMany_('Siswa', 'siswa_id', rn.ubah);
+    naik = { naik: rn.naik, lulus: rn.lulus, lewat: rn.lewat.length };
+    log_(ctx, 'Data Siswa', 'Proses kenaikan kelas', 'Naik ' + rn.naik + ' · Lulus ' + rn.lulus + ' · Dilewati ' + rn.lewat.length);
+  }
   var baru = by_('TahunAjaran', 'ta_id', id);
   log_(ctx, 'Data Master', 'Pergantian semester ke ' + taLabel_(baru),
     'Disalin: ' + hasil.penugasan + ' mapel-kelas, ' + hasil.jadwal + ' jadwal, ' + hasil.bobot + ' bobot', taLabel_(lama), taLabel_(baru));
-  return ok_({ ta: baru, salin: hasil }, taLabel_(baru) + ' sekarang aktif. ' + taLabel_(lama) + ' menjadi arsip.');
+  return ok_({ ta: baru, salin: hasil, naik: naik }, taLabel_(baru) + ' sekarang aktif. ' + taLabel_(lama) + ' menjadi arsip.' + (naik ? ' ' + naik.naik + ' siswa naik kelas, ' + naik.lulus + ' siswa lulus.' : ''));
 }
 function apiLiburSimpan_(ctx, d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.tanggal)) return fail_('Tanggal tidak valid.');
