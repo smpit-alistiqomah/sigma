@@ -256,10 +256,14 @@ function seedDemo_() {
   // Finalisasi contoh (beberapa mapel kelas 9) lewat logika inti agar snapshot konsisten
   var ctxAdmin = function (uid) { return { user: by_('Users', 'user_id', uid) }; };
   png.filter(function (p) { var k = by_('Kelas', 'kelas_id', p.kelas_id); return p.ta_id === ta.ta_id && Number(k.tingkat) === 9 && ['IPS', 'Pendidikan Agama Islam', 'Informatika'].indexOf(namaMapel_(p.mapel_id)) >= 0; })
-    .forEach(function (p) { try { apiFinalisasi_(ctxAdmin(p.user_id), { kelas_id: p.kelas_id, mapel_id: p.mapel_id, mode: 'AKHIR' }); } catch (e) { } });
+    .forEach(function (p) {
+      // bobot difinalisasi dulu (syarat finalisasi nilai akhir)
+      try { if (!bobotFinal_(p.user_id, p.mapel_id, ta.ta_id)) apiBobotFinal_(ctxAdmin(p.user_id), { mapel_id: p.mapel_id }); } catch (e) { }
+      try { apiFinalisasi_(ctxAdmin(p.user_id), { kelas_id: p.kelas_id, mapel_id: p.mapel_id, mode: 'AKHIR' }); } catch (e) { }
+    });
   // Pengajuan perubahan contoh
   var byU = {}, finals = [];
-  all_('StatusFinal').forEach(function (f) { (byU[f.user_id] = byU[f.user_id] || []).push(f); });
+  all_('StatusFinal').forEach(function (f) { if (f.jenis === 'NILAI_AKHIR') (byU[f.user_id] = byU[f.user_id] || []).push(f); });
   for (var rr = 0; rr < 12 && finals.length < 6; rr++) Object.keys(byU).forEach(function (k) { if (byU[k][rr] && finals.length < 6) finals.push(byU[k][rr]); });
   var alasan = ['Kesalahan input nilai UAS untuk 3 siswa karena tertukar baris saat menyalin rekap.', 'Siswa telah menyelesaikan remedial susulan dan memenuhi KKM.', 'Penambahan nilai praktik yang belum terakumulasi di sistem.', 'Perbaikan nilai lisan setelah verifikasi ulang rekaman penilaian.', 'Penyesuaian nilai hafalan yang baru diselesaikan siswa susulan.', 'Permintaan perubahan nilai tanpa melampirkan bukti daftar hadir.'];
   var stat = ['Menunggu', 'Menunggu', 'Menunggu', 'Disetujui', 'Disetujui', 'Ditolak'];
@@ -392,6 +396,9 @@ var PENGATURAN_DEFAULT = {
   batas_rapor_7: '83',
   batas_rapor_8: '83',
   batas_rapor_9: '90',
+  // Semester uji coba (format "2026/2027 Ganjil", boleh lebih dari satu dipisah koma). Di semester ini
+  // finalisasi nilai akhir tidak mensyaratkan bobot final dan cek pergantian semester hanya sebagai catatan evaluasi.
+  semester_uji_coba: '2026/2027 Ganjil',
   hijriah: '0',                       // tanggal Hijriah di Beranda: '0' tampil, 'mundur'/'maju' koreksi 1 hari, 'off' sembunyikan
   jam_pelajaran: '07:30-08:10,08:10-08:50,08:50-09:30,09:45-10:25,10:25-11:05,11:05-11:45,12:30-13:10,13:10-13:50,13:50-14:30',
   app_url: ''
@@ -526,6 +533,11 @@ function taAktif_() {
   var list = all_('TahunAjaran');
   var a = list.filter(function (t) { return t.status === 'Aktif'; })[0];
   return a || list[list.length - 1] || null;
+}
+function ujiCoba_(ta) {
+  if (!ta) return false;
+  var kunci = ta.tahun_ajaran + ' ' + ta.semester;
+  return String(setting_('semester_uji_coba') || '').split(',').some(function (x) { return str_(x) === kunci; });
 }
 function taLabel_(ta) { return ta ? ('Semester ' + ta.semester + ' ' + ta.tahun_ajaran) : '-'; }
 function resolveTa_(d) {
@@ -1161,14 +1173,32 @@ function apiHadirSimpan_(ctx, d) {
 function bobotTerkunci_(uid, mapel_id, ta_id) {
   return penugasanUser_(uid, ta_id).some(function (p) { return p.mapel_id === mapel_id && terkunci_(p.kelas_id, mapel_id, ta_id, ''); });
 }
+// Finalisasi bobot dicatat di StatusFinal (jenis 'BOBOT', kelas kosong) — tanpa sheet/kolom baru.
+// Status: 'Final' (terkunci) atau 'Dibuka' (pengajuan perubahan disetujui kurikulum); tanpa baris = belum difinalisasi.
+var JENIS_BOBOT = 'BOBOT';
+function bobotFinalRow_(uid, mapel_id, ta_id) {
+  return all_('StatusFinal').filter(function (f) { return f.jenis === JENIS_BOBOT && f.user_id === uid && f.mapel_id === mapel_id && f.ta_id === ta_id; })[0] || null;
+}
+// Tanpa catatan finalisasi tetapi nilai akhir sudah final di salah satu kelas (data sebelum fitur ini) = bobot sudah terkunci → dianggap final
+function bobotFinal_(uid, mapel_id, ta_id) { var f = bobotFinalRow_(uid, mapel_id, ta_id); return f ? f.status === 'Final' : bobotTerkunci_(uid, mapel_id, ta_id); }
+function infoBobotFinal_(uid, mapel_id, ta_id) {
+  var f = bobotFinalRow_(uid, mapel_id, ta_id);
+  // pengajuan terbaru (bila waktunya sama, yang tercatat paling akhir)
+  var p = f ? all_('PengajuanPerubahan').filter(function (x) { return x.final_id === f.final_id; }).reduce(function (a, b) { return !a || String(b.tgl_diajukan) >= String(a.tgl_diajukan) ? b : a; }, null) : null;
+  return {
+    status_bobot: f ? f.status : bobotTerkunci_(uid, mapel_id, ta_id) ? 'Final' : 'Belum', tgl_final_bobot: f && f.status === 'Final' ? f.tgl_final : '',
+    pengajuan: p ? { status: p.status, alasan: p.alasan, tgl_diajukan: p.tgl_diajukan, tgl_diproses: p.tgl_diproses, catatan_proses: p.catatan_proses } : null
+  };
+}
+function teksBobot_(o) { return 'T' + o.b_tugas + ' UH' + o.b_uh + ' UTS' + o.b_uts + ' UAS' + o.b_uas + ' H' + o.b_hadir; }
 function apiBobotList_(ctx, d) {
   var ta = resolveTa_(d), uid = ctx.user.user_id;
   var mapel = uniq_(penugasanUser_(uid, ta.ta_id).map(function (p) { return p.mapel_id; }));
   return ok_({
-    ta_label: taLabel_(ta),
+    ta_label: taLabel_(ta), uji_coba: ujiCoba_(ta),
     list: mapel.map(function (m) {
       var kelas = penugasanUser_(uid, ta.ta_id).filter(function (p) { return p.mapel_id === m; }).map(function (p) { return by_('Kelas', 'kelas_id', p.kelas_id); }).filter(Boolean).sort(urutKelas_);
-      return { mapel_id: m, nama_mapel: namaMapel_(m), kkm: kkm_(m), kelas: kelas.map(function (k) { return k.nama_kelas; }), bobot: bobotUser_(uid, m, ta.ta_id), terkunci: bobotTerkunci_(uid, m, ta.ta_id) };
+      return Object.assign({ mapel_id: m, nama_mapel: namaMapel_(m), kkm: kkm_(m), kelas: kelas.map(function (k) { return k.nama_kelas; }), bobot: bobotUser_(uid, m, ta.ta_id), terkunci: bobotTerkunci_(uid, m, ta.ta_id) }, infoBobotFinal_(uid, m, ta.ta_id));
     })
   });
 }
@@ -1177,6 +1207,7 @@ function apiBobotSimpan_(ctx, d) {
   var uid = ctx.user.user_id;
   if (!penugasanUser_(uid, ta.ta_id).some(function (p) { return p.mapel_id === d.mapel_id; })) return fail_('Anda tidak mengampu mapel ini.');
   if (bobotTerkunci_(uid, d.mapel_id, ta.ta_id)) return fail_('Bobot terkunci karena nilai sudah final.', 'LOCKED');
+  if (bobotFinal_(uid, d.mapel_id, ta.ta_id)) return fail_('Bobot sudah difinalisasi. Untuk mengubahnya, ajukan perubahan ke bagian kurikulum.', 'LOCKED');
   var b = {}, total = 0;
   Object.keys(BOBOT_DEFAULT).forEach(function (k) { var v = num_(d[k]); if (v === null || v < 0 || v > 100) err_('Bobot harus 0–100.'); b[k] = v; total += v; });
   if (Math.abs(total - 100) > 0.001) return fail_('Total bobot harus tepat 100% (sekarang ' + total + '%).');
@@ -1186,6 +1217,48 @@ function apiBobotSimpan_(ctx, d) {
   else ins_('Bobot', [Object.assign({ bobot_id: id_('BBT'), user_id: uid, mapel_id: d.mapel_id, ta_id: ta.ta_id }, b)]);
   log_(ctx, 'Bobot Nilai', 'Mengatur bobot ' + namaMapel_(d.mapel_id), taLabel_(ta), lama ? teks(lama) : 'bawaan', teks(b));
   return ok_(b, 'Bobot nilai tersimpan.');
+}
+// Guru mengunci bobot. Angka di layar (bila dikirim) disimpan sekaligus dalam satu panggilan.
+function apiBobotFinal_(ctx, d) {
+  var ta = resolveTa_(d); assertTaAktif_(ta);
+  var uid = ctx.user.user_id, nm = namaMapel_(d.mapel_id);
+  if (!penugasanUser_(uid, ta.ta_id).some(function (p) { return p.mapel_id === d.mapel_id; })) return fail_('Anda tidak mengampu mapel ini.');
+  var f = bobotFinalRow_(uid, d.mapel_id, ta.ta_id);
+  if (bobotFinal_(uid, d.mapel_id, ta.ta_id)) return fail_('Bobot ' + nm + ' sudah final.');
+  var lama = all_('Bobot').filter(function (x) { return x.user_id === uid && x.mapel_id === d.mapel_id && x.ta_id === ta.ta_id; })[0];
+  var kini = bobotUser_(uid, d.mapel_id, ta.ta_id), b = {}, total = 0;
+  var kirim = Object.keys(BOBOT_DEFAULT).some(function (k) { return d[k] !== undefined && d[k] !== null && d[k] !== ''; });
+  Object.keys(BOBOT_DEFAULT).forEach(function (k) {
+    var v = kirim ? num_(d[k]) : kini[k];
+    if (v === null || v < 0 || v > 100) err_('Bobot harus 0–100.');
+    b[k] = v; total += v;
+  });
+  if (Math.abs(total - 100) > 0.001) return fail_('Total bobot harus tepat 100% (sekarang ' + total + '%).');
+  var berubah = Object.keys(BOBOT_DEFAULT).some(function (k) { return kini[k] !== b[k]; });
+  if (berubah && bobotTerkunci_(uid, d.mapel_id, ta.ta_id)) return fail_('Bobot terkunci karena nilai sudah final; angkanya tidak bisa diubah.', 'LOCKED');
+  // bobot bawaan pun dicatat sebagai baris tersendiri agar yang dikunci tidak ikut berubah bila bawaan sekolah diganti
+  if (lama) { if (berubah) upd_('Bobot', 'bobot_id', lama.bobot_id, b); }
+  else ins_('Bobot', [Object.assign({ bobot_id: id_('BBT'), user_id: uid, mapel_id: d.mapel_id, ta_id: ta.ta_id }, b)]);
+  var now = nowStr_();
+  if (f) upd_('StatusFinal', 'final_id', f.final_id, { status: 'Final', tgl_final: now });
+  else ins_('StatusFinal', [{ final_id: id_('FNL'), user_id: uid, mapel_id: d.mapel_id, kelas_id: '', ta_id: ta.ta_id, jenis: JENIS_BOBOT, periode: taLabel_(ta), status: 'Final', tgl_final: now, file_url: '' }]);
+  log_(ctx, 'Bobot Nilai', 'Finalisasi bobot ' + nm, taLabel_(ta), lama || f ? teksBobot_(kini) : 'bawaan', teksBobot_(b) + ' (Final)');
+  b.tersimpan = true;
+  return ok_(Object.assign({ bobot: b }, infoBobotFinal_(uid, d.mapel_id, ta.ta_id)), 'Bobot ' + nm + ' difinalisasi dan dikunci.');
+}
+// Guru meminta izin kurikulum untuk mengubah bobot yang sudah final
+function apiBobotAjukan_(ctx, d) {
+  var ta = resolveTa_(d); assertTaAktif_(ta);
+  var uid = ctx.user.user_id, nm = namaMapel_(d.mapel_id);
+  if (!penugasanUser_(uid, ta.ta_id).some(function (p) { return p.mapel_id === d.mapel_id; })) return fail_('Anda tidak mengampu mapel ini.');
+  if (!bobotFinal_(uid, d.mapel_id, ta.ta_id)) return fail_('Bobot belum final; Anda masih bisa mengubahnya langsung.');
+  var alasan = str_(d.alasan); if (alasan.length < 10) return fail_('Tuliskan alasan perubahan minimal 10 karakter.');
+  var f = bobotFinalRow_(uid, d.mapel_id, ta.ta_id);
+  if (!f) f = ins_('StatusFinal', [{ final_id: id_('FNL'), user_id: uid, mapel_id: d.mapel_id, kelas_id: '', ta_id: ta.ta_id, jenis: JENIS_BOBOT, periode: taLabel_(ta), status: 'Final', tgl_final: '', file_url: '' }])[0];
+  if (all_('PengajuanPerubahan').some(function (p) { return p.final_id === f.final_id && p.status === 'Menunggu'; })) return fail_('Masih ada pengajuan yang menunggu persetujuan.');
+  ins_('PengajuanPerubahan', [{ pengajuan_id: id_('PGJ'), final_id: f.final_id, user_id: uid, alasan: alasan.slice(0, 800), status: 'Menunggu', diproses_oleh: '', tgl_diajukan: nowStr_(), tgl_diproses: '', catatan_proses: '' }]);
+  log_(ctx, 'Pengajuan', 'Mengajukan perubahan bobot nilai ' + nm, alasan.slice(0, 120));
+  return ok_(infoBobotFinal_(uid, d.mapel_id, ta.ta_id), 'Pengajuan perubahan bobot terkirim ke bagian kurikulum.');
 }
 
 // ---------- Rekap nilai akhir & finalisasi ----------
@@ -1223,7 +1296,7 @@ function apiRekap_(ctx, d) {
     }
   });
   return ok_({
-    kkm: rek.kkm, mode: mode, batas: rek.batas, bobot: rek.bobot, rows: rek.rows.map(function (r) { delete r.series; delete r.awal; return r; }), ringkas: hitung,
+    kkm: rek.kkm, mode: mode, batas: rek.batas, bobot: rek.bobot, bobot_final: bobotFinal_(pengampu_(d.kelas_id, d.mapel_id, ta.ta_id), d.mapel_id, ta.ta_id), uji_coba: ujiCoba_(ta), rows: rek.rows.map(function (r) { delete r.series; delete r.awal; return r; }), ringkas: hitung,
     status: f ? f.status : 'Draft', final: f, pengajuan: pengajuan, ta_label: taLabel_(ta),
     bisa_tulis: ta.status === 'Aktif' && bisaTulis_(ctx.user, d.kelas_id, d.mapel_id, ta.ta_id)
   });
@@ -1306,6 +1379,9 @@ function apiFinalisasi_(ctx, d) {
   var ta = resolveTa_(d); assertTaAktif_(ta);
   cekTulis_(ctx, d.kelas_id, d.mapel_id, ta);
   var mode = d.mode === 'UTS' ? 'UTS' : 'AKHIR', jenis = mode === 'UTS' ? 'NILAI_UTS' : 'NILAI_AKHIR';
+  // Nilai akhir hanya bisa difinalisasi bila bobot nilai mapel ini sudah difinalisasi oleh guru pengampu
+  if (mode === 'AKHIR' && !ujiCoba_(ta) && !bobotFinal_(pengampu_(d.kelas_id, d.mapel_id, ta.ta_id) || ctx.user.user_id, d.mapel_id, ta.ta_id))
+    return fail_('Bobot nilai ' + namaMapel_(d.mapel_id) + ' belum difinalisasi. Buka menu Atur Bobot Nilai, tekan Finalisasi Bobot, lalu finalisasi nilai akhir.', 'BOBOT_BELUM_FINAL');
   var rek = hitungRekap_(ta.ta_id, d.kelas_id, d.mapel_id, mode);
   if (!rek.rows.length) return fail_('Belum ada siswa di kelas ini.');
   var kurang = rek.rows.filter(function (r) { return !r.lengkap; });
@@ -1939,6 +2015,14 @@ function apiDashKurikulum_(ctx, d) {
     uniq_(pr.users).forEach(function (u) { (perUser[u] = perUser[u] || []).push({ kelengkapan: rek.penilaian.length ? rek.kelengkapan : 0, final: isFinal, lap: nLap, siswa: rek.rows.length }); });
   });
   var sekolah = hariSekolah_(tgl) && tgl >= ta.tgl_mulai && tgl <= ta.tgl_selesai && ta.status === 'Aktif';
+  // status finalisasi bobot per guru × mapel (dari pasangan kelas-mapel yang tersaring)
+  var bobotGuru = {}, bobotSeen = {};
+  pairList.forEach(function (pr) {
+    uniq_(pr.users).forEach(function (u) {
+      var k = u + '|' + pr.mapel_id; if (bobotSeen[k]) return; bobotSeen[k] = 1;
+      (bobotGuru[u] = bobotGuru[u] || []).push({ mapel_id: pr.mapel_id, final: bobotFinal_(u, pr.mapel_id, ta.ta_id) });
+    });
+  });
   var statusGuru = aktif.filter(function (u) { return perUser[u.user_id]; }).map(function (u) {
     var st = sekolah ? statusJadwal_(u.user_id, tgl, ta.ta_id) : [], list = perUser[u.user_id];
     var nf = list.filter(function (x) { return x.final; }).length;
@@ -1947,7 +2031,8 @@ function apiDashKurikulum_(ctx, d) {
       jurnal: st.length ? (st.every(function (x) { return x.sudah; }) ? 'Sudah' : 'Belum') : '-',
       kelengkapan: Math.round(avg_(list.map(function (x) { return x.kelengkapan; })) || 0),
       final: nf === list.length ? 'Tuntas' : nf ? 'Proses' : 'Belum', final_n: nf, final_total: list.length,
-      laporan_n: list.reduce(function (a, x) { return a + x.lap; }, 0), laporan_total: list.reduce(function (a, x) { return a + x.siswa; }, 0)
+      laporan_n: list.reduce(function (a, x) { return a + x.lap; }, 0), laporan_total: list.reduce(function (a, x) { return a + x.siswa; }, 0),
+      bobot_n: (bobotGuru[u.user_id] || []).filter(function (x) { return x.final; }).length, bobot_total: (bobotGuru[u.user_id] || []).length
     };
   }).sort(function (a, b) { return (a.jurnal === 'Belum' ? 0 : 1) - (b.jurnal === 'Belum' ? 0 : 1) || a.kelengkapan - b.kelengkapan; });
   var bln = tgl.slice(0, 7);
@@ -1974,7 +2059,8 @@ function apiDashKurikulum_(ctx, d) {
       final: final, final_total: pairList.length, perhatian: Object.keys(perhatian).length,
       pengajuan: all_('PengajuanPerubahan').filter(function (p) { return p.status === 'Menunggu'; }).length,
       pendaftar_baru: baru.length, laporan: all_('RiwayatLaporan').filter(function (l) { return String(l.dikirim_wa_pada).slice(0, 7) === bln; }).length,
-      kehadiran: hadirAll.length ? Math.round(avg_(hadirAll)) : null
+      kehadiran: hadirAll.length ? Math.round(avg_(hadirAll)) : null,
+      bobot_final: Object.keys(bobotSeen).filter(function (k) { var x = k.split('|'); return bobotFinal_(x[0], x[1], ta.ta_id); }).length, bobot_total: Object.keys(bobotSeen).length
     },
     status_guru: statusGuru, tindak_lanjut: tindak.sort(function (a, b) { return String(a.tenggat || '9').localeCompare(String(b.tenggat || '9')); }), bulan_label: bulanIndo_(blnIni), chart_kelas: kelasChart, tren: tren, kkm: d.mapel_id ? kkm_(d.mapel_id) : 75,
     reset: users.filter(function (u) { return u.minta_reset === '1'; }).map(function (u) { return { user_id: u.user_id, nama: u.nama }; }),
@@ -2245,6 +2331,87 @@ function apiTaSimpan_(ctx, d) {
   log_(ctx, 'Data Master', d.ta_id ? 'Mengubah tahun ajaran' : 'Menambah tahun ajaran', th + ' ' + d.semester + ' (' + data.status + ')');
   return ok_(null, 'Tahun ajaran tersimpan.' + (data.status === 'Aktif' && lamaAktif && lamaAktif.ta_id !== id ? ' Tahun ajaran sebelumnya otomatis diarsipkan.' : ''));
 }
+// ---------- Pergantian semester ----------
+// Ganjil → Genap (tahun ajaran sama) atau Genap → Ganjil (tahun ajaran berikutnya)
+function semesterBerikut_(ta) {
+  var th = String(ta.tahun_ajaran).split('/'), y2 = Number(th[1]) || Number(th[0]) + 1;
+  if (ta.semester === 'Ganjil') return { tahun_ajaran: ta.tahun_ajaran, semester: 'Genap', tgl_mulai: y2 + '-01-05', tgl_selesai: y2 + '-06-20' };
+  return { tahun_ajaran: y2 + '/' + (y2 + 1), semester: 'Ganjil', tgl_mulai: y2 + '-07-13', tgl_selesai: y2 + '-12-19' };
+}
+function taBerikut_(lama) {
+  var nx = semesterBerikut_(lama);
+  var ada = all_('TahunAjaran').filter(function (t) { return t.tahun_ajaran === nx.tahun_ajaran && t.semester === nx.semester; })[0];
+  if (ada) { nx.ta_id = ada.ta_id; nx.tgl_mulai = ada.tgl_mulai || nx.tgl_mulai; nx.tgl_selesai = ada.tgl_selesai || nx.tgl_selesai; }
+  return nx;
+}
+// Salin mapel-kelas, jadwal, dan bobot guru ke semester baru. Yang sudah ada di semester tujuan tidak digandakan.
+// Bobot disalin tanpa status final: guru meninjau lalu menekan Finalisasi Bobot lagi.
+function salinKeTa_(dari, ke) {
+  var key = function (o, f) { return f.map(function (k) { return String(o[k]); }).join('|'); };
+  var salin = function (tabel, kolom, idPrefix, isi) {
+    var ada = {}; all_(tabel).forEach(function (r) { if (r.ta_id === ke) ada[key(r, kolom)] = 1; });
+    var baru = all_(tabel).filter(function (r) { return r.ta_id === dari && !ada[key(r, kolom)] && (ada[key(r, kolom)] = 1); })
+      .map(function (r) { var o = {}; o[SCHEMA[tabel][0]] = id_(idPrefix); isi.forEach(function (k) { o[k] = r[k]; }); o.ta_id = ke; return o; });
+    if (baru.length) ins_(tabel, baru);
+    return baru.length;
+  };
+  return {
+    penugasan: salin('Penugasan', ['user_id', 'mapel_id', 'kelas_id'], 'PNG', ['user_id', 'mapel_id', 'kelas_id']),
+    jadwal: salin('Jadwal', ['user_id', 'hari', 'jam_ke', 'kelas_id', 'mapel_id'], 'JDW', ['user_id', 'hari', 'jam_ke', 'kelas_id', 'mapel_id']),
+    bobot: salin('Bobot', ['user_id', 'mapel_id'], 'BBT', ['user_id', 'mapel_id', 'b_tugas', 'b_uh', 'b_uts', 'b_uas', 'b_hadir'])
+  };
+}
+function apiSemesterCek_(ctx, d) {
+  var ta = taAktif_(); if (!ta) return fail_('Belum ada tahun ajaran. Tambahkan di Data Master → Tahun Ajaran.');
+  var png = all_('Penugasan').filter(function (p) { return p.ta_id === ta.ta_id; });
+  var pairs = {}, gm = {};
+  png.forEach(function (p) {
+    if (by_('Kelas', 'kelas_id', p.kelas_id)) pairs[p.kelas_id + '|' + p.mapel_id] = { kelas_id: p.kelas_id, mapel_id: p.mapel_id };
+    gm[p.user_id + '|' + p.mapel_id] = { user_id: p.user_id, mapel_id: p.mapel_id };
+  });
+  var nilaiBelum = [], nPair = 0;
+  Object.keys(pairs).forEach(function (k) {
+    var pr = pairs[k]; nPair++;
+    var f = statusFinal_(pr.kelas_id, pr.mapel_id, ta.ta_id, 'NILAI_AKHIR');
+    if (!(f && f.status === 'Final')) nilaiBelum.push({ guru: namaUser_(pengampu_(pr.kelas_id, pr.mapel_id, ta.ta_id)), mapel: namaMapel_(pr.mapel_id), kelas: namaKelas_(pr.kelas_id), status: f ? f.status : 'Belum final' });
+  });
+  var bobotBelum = [];
+  Object.keys(gm).forEach(function (k) { var x = gm[k]; if (!bobotFinal_(x.user_id, x.mapel_id, ta.ta_id)) bobotBelum.push({ guru: namaUser_(x.user_id), mapel: namaMapel_(x.mapel_id) }); });
+  var finalTa = {}; all_('StatusFinal').forEach(function (f) { if (f.ta_id === ta.ta_id) finalTa[f.final_id] = 1; });
+  var menunggu = all_('PengajuanPerubahan').filter(function (p) { return p.status === 'Menunggu' && finalTa[p.final_id]; }).length;
+  var urut = function (a, b) { return String(a.guru).localeCompare(b.guru) || String(a.mapel).localeCompare(b.mapel) || String(a.kelas || '').localeCompare(b.kelas || ''); };
+  var nx = taBerikut_(ta), guru = uniq_(png.map(function (p) { return p.user_id; }));
+  var riwayat = all_('TahunAjaran').slice().sort(function (a, b) { return String(b.tgl_mulai).localeCompare(String(a.tgl_mulai)); })
+    .map(function (t) { return { ta_id: t.ta_id, label: taLabel_(t), tgl_mulai: t.tgl_mulai, tgl_selesai: t.tgl_selesai, status: t.status }; });
+  return ok_({
+    aktif: { ta_id: ta.ta_id, tahun_ajaran: ta.tahun_ajaran, semester: ta.semester, tgl_mulai: ta.tgl_mulai, tgl_selesai: ta.tgl_selesai, label: taLabel_(ta), uji_coba: ujiCoba_(ta) },
+    berikut: Object.assign({ label: taLabel_(nx) }, nx),
+    cek: {
+      nilai: { final: nPair - nilaiBelum.length, total: nPair, belum: nilaiBelum.sort(urut) },
+      bobot: { final: Object.keys(gm).length - bobotBelum.length, total: Object.keys(gm).length, belum: bobotBelum.sort(urut) },
+      pengajuan: menunggu
+    },
+    salin: { guru: guru.length, penugasan: png.length, jadwal: all_('Jadwal').filter(function (j) { return j.ta_id === ta.ta_id; }).length, bobot: all_('Bobot').filter(function (b) { return b.ta_id === ta.ta_id; }).length },
+    riwayat: riwayat, hari_ini: today_()
+  });
+}
+function apiSemesterGanti_(ctx, d) {
+  var lama = taAktif_(); if (!lama) return fail_('Belum ada tahun ajaran aktif.');
+  var nx = taBerikut_(lama);
+  if (str_(d.tahun_ajaran) !== nx.tahun_ajaran || d.semester !== nx.semester) return fail_('Semester berikutnya adalah ' + nx.semester + ' ' + nx.tahun_ajaran + '. Muat ulang halaman lalu coba lagi.');
+  var mulai = str_(d.tgl_mulai), selesai = str_(d.tgl_selesai);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(mulai) || !/^\d{4}-\d{2}-\d{2}$/.test(selesai) || selesai <= mulai) return fail_('Tanggal mulai dan selesai semester tidak valid.');
+  if (mulai <= String(lama.tgl_mulai)) return fail_('Tanggal mulai semester baru harus setelah ' + tglIndo_(lama.tgl_mulai) + '.');
+  var id = nx.ta_id;
+  if (id) upd_('TahunAjaran', 'ta_id', id, { tgl_mulai: mulai, tgl_selesai: selesai, status: 'Aktif' });
+  else { id = id_('TA'); ins_('TahunAjaran', [{ ta_id: id, tahun_ajaran: nx.tahun_ajaran, semester: nx.semester, tgl_mulai: mulai, tgl_selesai: selesai, status: 'Aktif' }]); }
+  all_('TahunAjaran').forEach(function (t) { if (t.ta_id !== id && t.status === 'Aktif') upd_('TahunAjaran', 'ta_id', t.ta_id, { status: 'Arsip' }); });
+  var hasil = d.salin === false || d.salin === 'false' ? { penugasan: 0, jadwal: 0, bobot: 0 } : salinKeTa_(lama.ta_id, id);
+  var baru = by_('TahunAjaran', 'ta_id', id);
+  log_(ctx, 'Data Master', 'Pergantian semester ke ' + taLabel_(baru),
+    'Disalin: ' + hasil.penugasan + ' mapel-kelas, ' + hasil.jadwal + ' jadwal, ' + hasil.bobot + ' bobot', taLabel_(lama), taLabel_(baru));
+  return ok_({ ta: baru, salin: hasil }, taLabel_(baru) + ' sekarang aktif. ' + taLabel_(lama) + ' menjadi arsip.');
+}
 function apiLiburSimpan_(ctx, d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.tanggal)) return fail_('Tanggal tidak valid.');
   if (all_('HariLibur').some(function (l) { return l.tanggal === d.tanggal; })) return fail_('Tanggal ini sudah ditandai libur.');
@@ -2263,6 +2430,7 @@ function apiPengaturanSimpan_(ctx, d) {
   var salahBatas = ['7', '8', '9'].filter(function (t) { var k = 'batas_rapor_' + t, v = d[k]; if (v === undefined || str_(v) === '') return false; var n = num_(v); if (n === null || n < 1 || n > 100) return true; d[k] = String(Math.round(n)); return false; });
   if (d.hijriah !== undefined && ['0', 'mundur', 'maju', 'off'].indexOf(String(d.hijriah)) < 0) return fail_('Pilihan tanggal Hijriah tidak dikenal.');
   if (d.aturan_hadir !== undefined && ['alpa', 'kecuali_sakit', 'semua'].indexOf(String(d.aturan_hadir)) < 0) return fail_('Aturan perhitungan kehadiran tidak dikenal.');
+  if (d.semester_uji_coba !== undefined && str_(d.semester_uji_coba) !== '' && !String(d.semester_uji_coba).split(',').every(function (x) { return /^\d{4}\/\d{4} (Ganjil|Genap)$/.test(str_(x)); })) return fail_('Format semester uji coba: 2026/2027 Ganjil.');
   if (salahBatas.length) return fail_('Batas nilai rapor kelas ' + salahBatas.join(', ') + ' harus angka 1–100 (kosongkan bila tidak ada batas).');
   if (d.logo_data !== undefined && d.logo_data !== '' && !(/^data:image\/(png|jpeg|webp);base64,/.test(d.logo_data) && d.logo_data.length < 48000)) return fail_('Logo harus gambar PNG/JPG berukuran kecil.');
   if (d.app_url !== undefined && d.app_url && !/^https:\/\//.test(d.app_url)) return fail_('Alamat aplikasi harus diawali https://');
@@ -2285,7 +2453,8 @@ function apiPengaturanSimpan_(ctx, d) {
 function apiPengajuanList_(ctx, d) {
   var list = all_('PengajuanPerubahan').map(function (p) {
     var f = by_('StatusFinal', 'final_id', p.final_id) || {};
-    return { pengajuan_id: p.pengajuan_id, user_id: p.user_id, guru: namaUser_(p.user_id), kelas: namaKelas_(f.kelas_id), mapel: namaMapel_(f.mapel_id), jenis: f.jenis === 'NILAI_UTS' ? 'Nilai UTS' : 'Nilai Akhir', alasan: p.alasan, status: p.status, tgl_diajukan: p.tgl_diajukan, tgl_diproses: p.tgl_diproses, diproses_oleh: namaUser_(p.diproses_oleh), catatan_proses: p.catatan_proses };
+    var bb = f.jenis === JENIS_BOBOT;
+    return { pengajuan_id: p.pengajuan_id, user_id: p.user_id, guru: namaUser_(p.user_id), kelas: bb ? 'Semua kelas' : namaKelas_(f.kelas_id), mapel: namaMapel_(f.mapel_id), jenis: bb ? 'Bobot Nilai' : f.jenis === 'NILAI_UTS' ? 'Nilai UTS' : 'Nilai Akhir', alasan: p.alasan, status: p.status, tgl_diajukan: p.tgl_diajukan, tgl_diproses: p.tgl_diproses, diproses_oleh: namaUser_(p.diproses_oleh), catatan_proses: p.catatan_proses };
   }).sort(function (a, b) { return (a.status === 'Menunggu' ? 0 : 1) - (b.status === 'Menunggu' ? 0 : 1) || String(b.tgl_diajukan).localeCompare(a.tgl_diajukan); });
   var c = { total: list.length, Menunggu: 0, Disetujui: 0, Ditolak: 0 }; list.forEach(function (p) { c[p.status] = (c[p.status] || 0) + 1; });
   return ok_({ list: list, ringkas: c });
@@ -2297,12 +2466,13 @@ function apiPengajuanProses_(ctx, d) {
   upd_('PengajuanPerubahan', 'pengajuan_id', p.pengajuan_id, { status: status, diproses_oleh: ctx.user.user_id, tgl_diproses: nowStr_(), catatan_proses: str_(d.catatan).slice(0, 500) });
   var f = by_('StatusFinal', 'final_id', p.final_id);
   if (d.setuju && f) upd_('StatusFinal', 'final_id', f.final_id, { status: 'Dibuka' });
-  var judul = (f && f.jenis === 'NILAI_UTS' ? 'nilai UTS ' : 'nilai akhir ') + (f ? namaMapel_(f.mapel_id) + ' ' + namaKelas_(f.kelas_id) : '');
+  var bb = !!(f && f.jenis === JENIS_BOBOT);
+  var judul = bb ? 'bobot nilai ' + namaMapel_(f.mapel_id) : (f && f.jenis === 'NILAI_UTS' ? 'nilai UTS ' : 'nilai akhir ') + (f ? namaMapel_(f.mapel_id) + ' ' + namaKelas_(f.kelas_id) : '');
   log_(ctx, 'Pengajuan', (d.setuju ? 'Menyetujui' : 'Menolak') + ' pengajuan perubahan ' + judul, namaUser_(p.user_id), 'Menunggu', status);
   var g = by_('Users', 'user_id', p.user_id);
   if (g && emailValid_(g.email)) kirimEmail_([g.email], '[SIGMA] Pengajuan perubahan ' + judul + ' ' + status.toLowerCase(),
-    tplEmail_('Pengajuan ' + status, '<p>Pengajuan perubahan <b>' + esc_(judul) + '</b> telah <b>' + status.toLowerCase() + '</b> oleh bagian kurikulum.</p>' + (d.catatan ? '<p>Catatan: ' + esc_(d.catatan) + '</p>' : '') + (d.setuju ? '<p>Nilai sudah dibuka kembali. Silakan perbaiki lalu finalisasi ulang.</p>' : ''), 'Buka Aplikasi', setting_('app_url') ? setting_('app_url') + '#/nilai-akhir' : ''));
-  return ok_(null, 'Pengajuan ' + status.toLowerCase() + '.' + (d.setuju ? ' Nilai dibuka kembali untuk guru.' : ''));
+    tplEmail_('Pengajuan ' + status, '<p>Pengajuan perubahan <b>' + esc_(judul) + '</b> telah <b>' + status.toLowerCase() + '</b> oleh bagian kurikulum.</p>' + (d.catatan ? '<p>Catatan: ' + esc_(d.catatan) + '</p>' : '') + (d.setuju ? (bb ? '<p>Bobot sudah dibuka kembali. Silakan ubah lalu tekan Finalisasi Bobot lagi.</p>' : '<p>Nilai sudah dibuka kembali. Silakan perbaiki lalu finalisasi ulang.</p>') : ''), 'Buka Aplikasi', setting_('app_url') ? setting_('app_url') + (bb ? '#/bobot' : '#/nilai-akhir') : ''));
+  return ok_(null, 'Pengajuan ' + status.toLowerCase() + '.' + (d.setuju ? (bb ? ' Bobot dibuka kembali untuk guru.' : ' Nilai dibuka kembali untuk guru.') : ''));
 }
 
 // ---------- Log aktivitas ----------
@@ -2395,6 +2565,8 @@ var ROUTES = {
   'hadir.simpan': { w: 1, fn: apiHadirSimpan_ },
   'bobot.list': { fn: apiBobotList_ },
   'bobot.simpan': { w: 1, fn: apiBobotSimpan_ },
+  'bobot.final': { w: 1, fn: apiBobotFinal_ },
+  'bobot.ajukan': { w: 1, fn: apiBobotAjukan_ },
   'rekap.data': { fn: apiRekap_ },
   'rekap.deskripsi': { w: 1, fn: apiRekapDeskripsi_ },
   'rekap.finalisasi': { w: 1, fn: apiFinalisasi_ },
@@ -2433,6 +2605,8 @@ var ROUTES = {
   'materi.simpan': { roles: ADM, w: 1, fn: apiMateriSimpan_ },
   'materi.hapus': { roles: ADM, w: 1, fn: apiMateriHapus_ },
   'ta.simpan': { roles: ADM, w: 1, fn: apiTaSimpan_ },
+  'semester.cek': { roles: ADM, fn: apiSemesterCek_ },
+  'semester.ganti': { roles: ADM, w: 1, fn: apiSemesterGanti_ },
   'libur.simpan': { roles: ADM, w: 1, fn: apiLiburSimpan_ },
   'libur.hapus': { roles: ADM, w: 1, fn: apiLiburHapus_ },
   'pengaturan.simpan': { roles: ADM, w: 1, fn: apiPengaturanSimpan_ },

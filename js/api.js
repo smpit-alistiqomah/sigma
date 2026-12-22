@@ -39,6 +39,7 @@ const TERDAMPAK = {
   'nilai.simpan': _N, 'nilai.remedial': _N, 'nilai.hapus': _N,
   'hadir.simpan': ['hadir.lembar'].concat(_N.slice(1)),
   'bobot.simpan': ['bobot.list'].concat(_N.slice(1)),
+  'bobot.final': ['bobot.list', 'rekap.data', 'dash.kurikulum'], 'bobot.ajukan': ['bobot.list', 'pengajuan.list', 'dash.guru', 'dash.kurikulum'],
   'jurnal.simpan': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum'], 'jurnal.hapus': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum'], 'jurnal.kirim': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum', 'arsip.cari'],
   'rekap.deskripsi': ['rekap.data', 'laporan.data', 'laporan.pratinjau', 'perwalian.data', 'arsip.cari'],
   'rekap.perbaikan': ['rekap.data', 'laporan.data', 'laporan.pratinjau', 'arsip.cari', 'perwalian.data', 'dash.kurikulum'],

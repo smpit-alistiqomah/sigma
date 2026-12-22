@@ -56,7 +56,7 @@ const MENU = [
   { group: 'Ringkasan', admin: true, items: [{ r: 'dashboard', label: 'Dashboard Kurikulum', icon: 'shield-check' }] },
   { group: 'Mengajar', items: [{ r: 'beranda', label: 'Beranda Guru', icon: 'layout-grid' }, { r: 'nilai', label: 'Input Nilai', icon: 'notebook-pen' }, { r: 'kehadiran', label: 'Kehadiran', icon: 'clipboard-check' }, { r: 'jurnal', label: 'Jurnal Mengajar', icon: 'book-open' }] },
   { group: 'Akademik', items: [{ r: 'bobot', label: 'Atur Bobot Nilai', icon: 'sliders-horizontal' }, { r: 'perkembangan', label: 'Perkembangan Siswa', icon: 'trending-up' }, { r: 'laporan', label: 'Laporan Siswa', icon: 'chart-column' }, { r: 'nilai-akhir', label: 'Nilai Akhir Rapor', icon: 'award' }, { r: 'perwalian', label: 'Rekap Perwalian', icon: 'users', wali: true }, { r: 'arsip', label: 'Riwayat & Arsip', icon: 'archive' }] },
-  { group: 'Data Sekolah', admin: true, items: [{ r: 'guru', label: 'Kelola Guru', icon: 'user-cog' }, { r: 'siswa', label: 'Data Siswa', icon: 'graduation-cap' }, { r: 'master', label: 'Data Master', icon: 'database' }] },
+  { group: 'Data Sekolah', admin: true, items: [{ r: 'guru', label: 'Kelola Guru', icon: 'user-cog' }, { r: 'siswa', label: 'Data Siswa', icon: 'graduation-cap' }, { r: 'master', label: 'Data Master', icon: 'database' }, { r: 'semester', label: 'Pergantian Semester', icon: 'calendar-sync' }] },
   { group: 'Pemantauan', admin: true, items: [{ r: 'pengajuan', label: 'Pengajuan Nilai', icon: 'file-pen-line', count: 'pengajuan' }, { r: 'log', label: 'Jejak Audit', icon: 'history' }] },
   { group: 'Pengaturan', admin: true, items: [{ r: 'pengaturan', label: 'Pengaturan Sekolah', icon: 'settings' }] },
   { group: 'Akun', items: [{ r: 'profil', label: 'Profil Saya', icon: 'user' }] }

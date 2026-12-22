@@ -219,7 +219,7 @@ PAGES['nilai-akhir'] = {
   gambar() {
     const st = this.st, d = st.data, uts = st.mode === 'UTS', b = d.bobot, final = d.status === 'Final', bisa = d.bisa_tulis;
     const pg = d.pengajuan;
-    $('#na-bobot').innerHTML = `${ic('sliders-horizontal', 'ic-xs')} Bobot: Tugas ${b.b_tugas}% • UH ${b.b_uh}% • UTS ${b.b_uts}% • UAS ${b.b_uas}% • Kehadiran ${b.b_hadir}%${uts ? ' — untuk nilai UTS, bobot UAS dibagi proporsional ke komponen lain.' : ''} ${b.tersimpan ? '' : '<span class="warning-text">(bobot bawaan — atur di menu Atur Bobot Nilai)</span>'}`;
+    $('#na-bobot').innerHTML = `${ic('sliders-horizontal', 'ic-xs')} Bobot: Tugas ${b.b_tugas}% • UH ${b.b_uh}% • UTS ${b.b_uts}% • UAS ${b.b_uas}% • Kehadiran ${b.b_hadir}%${uts ? ' — untuk nilai UTS, bobot UAS dibagi proporsional ke komponen lain.' : ''} ${b.tersimpan ? '' : '<span class="warning-text">(bobot bawaan — atur di menu Atur Bobot Nilai)</span>'}${uts ? '' : d.bobot_final ? ` <span class="badge b-success">${ic('lock', 'ic-xs')} Bobot final</span>` : d.uji_coba ? ` <span class="muted">· Bobot belum final (semester uji coba, belum wajib).</span>` : ` <span class="warning-text">· Bobot belum difinalisasi — <a href="#/bobot">finalisasi di Atur Bobot Nilai</a> sebelum finalisasi nilai akhir.</span>`}`;
     const kurang = d.ringkas.kurang;
     $('#na-act').innerHTML = `<button class="btn btn-outline" id="na-print">${ic('printer', 'ic-sm')} Cetak</button><button class="btn btn-outline" id="na-xl">${ic('download', 'ic-sm')} Unduh Excel</button>
       ${final && bisa ? `<button class="btn btn-outline" id="na-aju" ${pg && pg.status === 'Menunggu' ? 'disabled' : ''}>${ic('file-pen-line', 'ic-sm')} Ajukan Perubahan</button>` : ''}
@@ -352,6 +352,7 @@ PAGES['nilai-akhir'] = {
     };
     const fin = $('#na-fin');
     if (fin) fin.onclick = async () => {
+      if (!uts && !d.bobot_final && !d.uji_coba) { modal({ title: 'Bobot belum difinalisasi', icon: 'lock', chip: 'chip-amber', body: `<p style="margin:0">Nilai akhir baru bisa difinalisasi setelah bobot nilai <b>${esc(namaMapel(st.mapel_id))}</b> difinalisasi. Buka menu <b>Atur Bobot Nilai</b>, periksa angkanya, lalu tekan <b>Finalisasi Bobot</b>.</p>`, actions: [{ label: 'Nanti', cls: 'btn-outline' }, { label: 'Buka Atur Bobot Nilai', cls: 'btn-primary', onClick: () => { location.hash = '#/bobot'; } }] }); return; }
       if (pb.busy || Object.keys(pb.dirty).length) {
         fin.disabled = true; const beres = await this.tungguPerbaikan(); fin.disabled = false;
         if (!beres) { toast('Masih ada nilai perbaikan yang gagal tersimpan. Periksa koneksi lalu coba lagi.', 'error'); return; }

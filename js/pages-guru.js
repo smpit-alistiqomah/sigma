@@ -481,45 +481,88 @@ PAGES.bobot = {
   title: 'Atur Bobot Nilai',
   async render(v, p, ctx) {
     const ta = S.boot.ta_aktif;
-    v.innerHTML = `<section class="banner"><div><span class="banner-chip">${ic('sliders-horizontal', 'ic-sm')} Konfigurasi Penilaian Akademik</span><h1>Atur Bobot Nilai</h1><p>Sesuaikan proporsi komponen penilaian per mata pelajaran agar total bobot mencapai tepat 100%.</p></div>
+    v.innerHTML = `<section class="banner"><div><span class="banner-chip">${ic('sliders-horizontal', 'ic-sm')} Konfigurasi Penilaian Akademik</span><h1>Atur Bobot Nilai</h1><p>Sesuaikan proporsi komponen penilaian per mata pelajaran agar total bobot mencapai tepat 100%, lalu tekan <b>Finalisasi Bobot</b>.</p></div>
       <div class="banner-box"><small>Tahun Ajaran</small><b>${esc(ta ? ta.semester + ' ' + ta.tahun_ajaran : '-')}</b></div></section><div id="b-list">${skelBlock(420)}</div>`;
     const r = await api('bobot.list', {});
     if (!ctx.alive()) return;
     if (!r.success) { $('#b-list').innerHTML = errorBox(r.message); return; }
     if (!r.data.list.length) { $('#b-list').innerHTML = tanpaPenugasan(); return; }
+    this.ujiCoba = !!r.data.uji_coba;
     $('#b-list').innerHTML = r.data.list.map((m, i) => `
       <div class="card ${m.terkunci ? 'locked-card' : ''}" data-i="${i}">
         ${m.terkunci ? `<div class="lock-veil"><span class="lock-pill">${ic('lock')} Terkunci — nilai sudah final</span></div>` : ''}
         <div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-lime">${ic('calculator')}</span><div><h3 class="card-title">${esc(m.nama_mapel)} — ${esc(r.data.ta_label.replace('Semester ', 'Semester '))}</h3><p class="card-sub">Kelas ${esc(m.kelas.join(', '))} • KKM: ${m.kkm}</p></div></div>
-          ${m.terkunci ? badge('Terkunci', 'b-gray') : `<span class="badge b-success">${ic('pencil', 'ic-xs')} ${m.bobot.tersimpan ? 'Aktif Diedit' : 'Masih Bawaan'}</span>`}</div>
+          <span data-badge>${this.badge(m)}</span></div>
         <div class="grid" style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:28px" data-body></div>
       </div>`).join('');
     r.data.list.forEach((m, i) => this.kartu($(`[data-i="${i}"]`), m));
   },
+  // Status bobot: Terkunci (nilai sudah final) · Final (dikunci guru) · Dibuka (izin kurikulum) · belum final
+  badge(m) {
+    if (m.terkunci) return badge('Terkunci', 'b-gray');
+    if (m.status_bobot === 'Final') return `<span class="badge b-success">${ic('lock', 'ic-xs')} Final</span>`;
+    if (m.status_bobot === 'Dibuka') return `<span class="badge b-warning">${ic('lock-open', 'ic-xs')} Dibuka kurikulum</span>`;
+    return `<span class="badge b-success">${ic('pencil', 'ic-xs')} ${m.bobot.tersimpan ? 'Aktif Diedit' : 'Masih Bawaan'}</span>`;
+  },
+  perbarui(card, m) { $('[data-badge]', card).innerHTML = this.badge(m); this.kartu(card, m); },
   kartu(card, m) {
     const nilai = {}; KOMP.forEach(([k]) => nilai[k] = +m.bobot[k] || 0);
     const body = $('[data-body]', card);
+    if (body._chart) { try { body._chart.destroy(); } catch (e) { } }
+    const final = m.status_bobot === 'Final', bisaUbah = !m.terkunci && !final;
+    const aju = m.pengajuan, menunggu = !!(aju && aju.status === 'Menunggu');
+    const catatanKur = aju && aju.catatan_proses ? ` Catatan kurikulum: <i>${esc(aju.catatan_proses)}</i>.` : '';
+    const aksi = m.terkunci ? `<button class="btn btn-lime" disabled>${ic('save', 'ic-sm')} Simpan Bobot</button>`
+      : final ? (menunggu ? `<span class="badge b-warning" style="font-size:14px;padding:8px 16px">${ic('hourglass', 'ic-sm')} Menunggu persetujuan kurikulum</span>` : `<button class="btn btn-outline" data-aju>${ic('file-pen-line', 'ic-sm')} Ajukan Perubahan</button>`)
+      : `<button class="btn btn-lime" data-save>${ic('save', 'ic-sm')} Simpan Bobot</button><button class="btn btn-dark" data-final>${ic('lock', 'ic-sm')} Finalisasi Bobot</button>`;
+    const catatan = m.terkunci ? ''
+      : final ? (menunggu ? `<div class="note info" style="grid-column:1/-1">${ic('info', 'ic-sm')}<span>Pengajuan perubahan dikirim ${tglPendek(aju.tgl_diajukan)}. Alasan: <i>${esc(aju.alasan)}</i></span></div>`
+        : aju && aju.status === 'Ditolak' ? `<div class="note danger" style="grid-column:1/-1">${ic('circle-x', 'ic-sm')}<span>Pengajuan perubahan terakhir ditolak kurikulum.${catatanKur}</span></div>`
+        : `<div class="note ok" style="grid-column:1/-1">${ic('lock', 'ic-sm')}<span>Bobot sudah final dan dipakai untuk menghitung nilai akhir. Untuk mengubahnya, tekan <b>Ajukan Perubahan</b> dan tunggu izin bagian kurikulum.</span></div>`)
+      : m.status_bobot === 'Dibuka' ? `<div class="note warn" style="grid-column:1/-1">${ic('lock-open', 'ic-sm')}<span>Pengajuan perubahan disetujui kurikulum.${catatanKur} Ubah bobot, lalu tekan <b>Finalisasi Bobot</b> lagi.</span></div>`
+      : this.ujiCoba ? `<div class="note info" style="grid-column:1/-1">${ic('info', 'ic-sm')}<span>Semester ini masa <b>uji coba</b>: Finalisasi Bobot boleh dicoba dan belum wajib. Mulai semester berikutnya, bobot wajib final sebelum nilai akhir bisa difinalisasi, dan perubahan setelah final harus seizin kurikulum.</span></div>`
+      : `<div class="note info" style="grid-column:1/-1">${ic('info', 'ic-sm')}<span>Setelah difinalisasi, bobot terkunci dan perubahan harus seizin kurikulum. Bobot wajib final sebelum nilai akhir bisa difinalisasi.</span></div>`;
     body.style.gridTemplateColumns = window.innerWidth < 900 ? '1fr' : 'minmax(0,1.6fr) minmax(280px,1fr)';
-    body.innerHTML = `<div>${KOMP.map(([k, l, c]) => `<div class="w-row"><div class="w-row-top"><label><span class="dot" style="background:${c};width:10px;height:10px"></span>${l}</label><input class="w-num" data-k="${k}" type="number" min="0" max="100" value="${nilai[k]}" ${m.terkunci ? 'disabled' : ''}> <span class="muted">%</span></div><input type="range" class="range" data-r="${k}" min="0" max="100" step="5" value="${nilai[k]}" ${m.terkunci ? 'disabled' : ''}></div>`).join('')}</div>
+    body.innerHTML = `<div>${KOMP.map(([k, l, c]) => `<div class="w-row"><div class="w-row-top"><label><span class="dot" style="background:${c};width:10px;height:10px"></span>${l}</label><input class="w-num" data-k="${k}" type="number" min="0" max="100" value="${nilai[k]}" ${bisaUbah ? '' : 'disabled'}> <span class="muted">%</span></div><input type="range" class="range" data-r="${k}" min="0" max="100" step="5" value="${nilai[k]}" ${bisaUbah ? '' : 'disabled'}></div>`).join('')}</div>
       <div class="donut-box"><div class="muted">Proporsi Bobot Nilai</div><div class="donut-wrap"><canvas></canvas><div class="donut-center"><div><b data-total>100%</b><small>Total Bobot</small></div></div></div>
         <div class="legend">${KOMP.map(([k, l, c]) => `<span><i class="dot" style="background:${c}"></i>${l}</span>`).join('')}</div></div>
-      <div class="flex between flex-wrap span-all" style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:20px;gap:12px"><span data-status></span><button class="btn btn-lime" data-save ${m.terkunci ? 'disabled' : ''}>${ic('save', 'ic-sm')} Simpan Bobot</button></div>`;
-    const chart = donut($('canvas', body), KOMP.map(([k]) => nilai[k]), KOMP.map(x => x[2]), KOMP.map(x => x[1]));
+      <div class="flex between flex-wrap span-all" style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:20px;gap:12px"><span data-status></span><div class="flex flex-wrap" style="gap:10px">${aksi}</div></div>${catatan}`;
+    const chart = body._chart = donut($('canvas', body), KOMP.map(([k]) => nilai[k]), KOMP.map(x => x[2]), KOMP.map(x => x[1]));
     const segar = () => {
       const total = KOMP.reduce((s, [k]) => s + (nilai[k] || 0), 0);
       chart.data.datasets[0].data = KOMP.map(([k]) => nilai[k]); chart.update();
       $('[data-total]', body).textContent = total + '%';
       $('[data-total]', body).style.color = total === 100 ? '' : 'var(--danger)';
-      $('[data-status]', body).innerHTML = total === 100 ? `<span class="badge b-success" style="font-size:14px;padding:8px 16px">${ic('circle-check', 'ic-sm')} Total 100% ✓</span>` : `<span class="badge b-danger" style="font-size:14px;padding:8px 16px">${ic('circle-alert', 'ic-sm')} Total ${total}% — harus 100%</span>`;
-      $('[data-save]', body).disabled = m.terkunci || total !== 100;
+      $('[data-status]', body).innerHTML = final ? `<span class="badge b-success" style="font-size:14px;padding:8px 16px">${ic('lock', 'ic-sm')} Final${m.tgl_final_bobot ? ' sejak ' + tglPendek(m.tgl_final_bobot) : ''}</span>`
+        : total === 100 ? `<span class="badge b-success" style="font-size:14px;padding:8px 16px">${ic('circle-check', 'ic-sm')} Total 100% ✓</span>` : `<span class="badge b-danger" style="font-size:14px;padding:8px 16px">${ic('circle-alert', 'ic-sm')} Total ${total}% — harus 100%</span>`;
+      $$('[data-save],[data-final]', body).forEach(b => { b.disabled = !bisaUbah || total !== 100; });
     };
     $$('[data-k]', body).forEach(inp => inp.oninput = () => { const k = inp.dataset.k; nilai[k] = Math.max(0, Math.min(100, +inp.value || 0)); $(`[data-r="${k}"]`, body).value = nilai[k]; segar(); });
     $$('[data-r]', body).forEach(rg => rg.oninput = () => { const k = rg.dataset.r; nilai[k] = +rg.value; $(`[data-k="${k}"]`, body).value = nilai[k]; segar(); });
-    $('[data-save]', body).onclick = async e => {
+    const sv = $('[data-save]', body);
+    if (sv) sv.onclick = async e => {
       const btn = e.currentTarget; setBusy(btn, true, 'Menyimpan…');
       const r = await api('bobot.simpan', Object.assign({ mapel_id: m.mapel_id }, nilai));
       setBusy(btn, false); toast(r.message, r.success ? 'success' : 'error');
-      if (r.success) segar();
+      if (r.success) { m.bobot = Object.assign({}, m.bobot, nilai, { tersimpan: true }); segar(); }
+    };
+    const fin = $('[data-final]', body);
+    if (fin) fin.onclick = async () => {
+      const ringkas = KOMP.map(([k, l]) => `${l} <b>${nilai[k]}%</b>`).join(' • ');
+      if (!(await confirmDialog({ title: `Finalisasi bobot ${esc(m.nama_mapel)}?`, icon: 'lock', chip: 'chip-lime', text: `${ringkas}<br><br>Bobot ini dikunci untuk kelas ${esc(m.kelas.join(', '))}. Setelah final, perubahan bobot harus melalui izin bagian kurikulum.`, ok: 'Ya, Finalisasi' }))) return;
+      setBusy(fin, true, 'Memfinalisasi…');
+      const r = await api('bobot.final', Object.assign({ mapel_id: m.mapel_id }, nilai));
+      setBusy(fin, false); toast(r.message, r.success ? 'success' : 'error');
+      if (r.success) { Object.assign(m, r.data); this.perbarui(card, m); }
+    };
+    const aj = $('[data-aju]', body);
+    if (aj) aj.onclick = async () => {
+      const el = await confirmDialog({ title: 'Ajukan perubahan bobot', icon: 'file-pen-line', chip: 'chip-amber', text: `Jelaskan alasan perubahan bobot ${esc(m.nama_mapel)}. Bagian kurikulum akan meninjau pengajuan Anda; bila disetujui, bobot terbuka untuk diubah lalu difinalisasi lagi.`, extra: `<div class="field" style="margin-top:14px"><label>Alasan pengajuan</label><textarea class="textarea" id="bb-alasan" placeholder="Contoh: Ulangan harian semester ini hanya dua kali, bobot UH perlu dikurangi." maxlength="800"></textarea></div>`, ok: 'Kirim Pengajuan', returnEl: true, validate: e => { const ok = $('#bb-alasan', e).value.trim().length >= 10; if (!ok) $('#bb-alasan', e).classList.add('invalid'); return ok; } });
+      if (!el) return;
+      setBusy(aj, true, 'Mengirim…');
+      const r = await api('bobot.ajukan', { mapel_id: m.mapel_id, alasan: $('#bb-alasan', el).value });
+      setBusy(aj, false); toast(r.message, r.success ? 'success' : 'error');
+      if (r.success) { Object.assign(m, r.data); this.perbarui(card, m); }
     };
     segar();
   }

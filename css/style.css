@@ -799,3 +799,17 @@ button.rk-pill { font: inherit; font-size: 12.5px; font-weight: 600; cursor: poi
   radial-gradient(120% 45% at 0% 100%, rgba(227,155,44,.10), rgba(227,155,44,0) 70%),
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.1' stroke-opacity='0.085'%3E%3Crect x='18' y='18' width='28' height='28'/%3E%3Crect x='18' y='18' width='28' height='28' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='7'/%3E%3Cpath d='M0 0l12 12M64 0L52 12M0 64l12-12M64 64L52 52M32 0v8M32 56v8M0 32h8M56 32h8'/%3E%3C/g%3E%3C/svg%3E") 0 0/64px 64px,
   var(--primary); }
+
+/* Pergantian semester */
+.sm-list { display: flex; flex-direction: column; gap: 12px; }
+.sm-cek { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.sm-cek.warn { border-color: #FCD34D; background: #FFFBEB; }
+.sm-cek .grow { min-width: 0; }
+.sm-detail { margin-top: 10px; }
+.sm-detail summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--primary); }
+.sm-detail .table-wrap { margin-top: 8px; max-height: 260px; overflow: auto; }
+.sm-tujuan { display: flex; flex-direction: column; gap: 2px; background: #FEF8EC; border: 1px solid #F6D99A; border-radius: 14px; padding: 14px 18px; margin-top: 4px; }
+.sm-tujuan small { font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #A15F0C; }
+.sm-tujuan b { font-size: 22px; color: var(--text); }
+.sm-ket { margin: 12px 0 8px; padding-left: 18px; font-size: 13px; color: var(--text-2); line-height: 1.6; }
+.sm-cek.info { border-color: #BFDBFE; background: #EFF6FF; }
