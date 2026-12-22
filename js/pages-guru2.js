@@ -230,14 +230,25 @@ PAGES['nilai-akhir'] = {
     // Nilai akhir semester: batas bawah nilai rapor per tingkat + nilai tugas perbaikan
     const batas = uts ? null : d.batas, pakaiBatas = batas !== null && batas !== undefined;
     const celRapor = r => !r.lengkap ? '<span class="muted">-</span>' : r.nilai_rapor !== null && r.nilai_rapor !== undefined
-      ? `<b style="font-size:17px">${r.nilai_rapor}</b>${r.perlu_perbaikan ? '<div class="rapor-naik">naik ke batas</div>' : ''}`
+      ? `<b style="font-size:17px">${r.nilai_rapor}</b>${r.tidak_kumpul ? '<div class="rapor-tetap">tetap nilai asli</div>' : r.perlu_perbaikan ? '<div class="rapor-naik">naik ke batas</div>' : ''}`
       : badge('Perlu perbaikan', 'b-warning');
-    const celPerb = r => !r.perlu_perbaikan ? '<span class="muted">—</span>' : editable
-      ? `<input class="input inp-perb" data-perb type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${r.nilai_perbaikan === null || r.nilai_perbaikan === undefined ? '' : r.nilai_perbaikan}" placeholder="0–100" aria-label="Nilai perbaikan ${esc(r.nama)}">`
-      : `<b>${fmt(r.nilai_perbaikan)}</b>`;
+    // Siswa yang tidak mengumpulkan tugas perbaikan ditandai "TM": nilai rapor tetap nilai akhir, ada tenggat kesempatan terakhir
+    const tmIsi = st.tmIsi || (st.tmIsi = {});
+    const lewat = tg => !!tg && tg < S.today;
+    const celPerb = r => {
+      if (!r.perlu_perbaikan) return '<span class="muted">—</span>';
+      if (r.tidak_kumpul && !(editable && tmIsi[r.siswa_id])) {
+        const tg = r.tenggat_perbaikan;
+        return `<div class="perb-tm">${badge('Tidak mengumpulkan', 'b-danger')}${tg ? `<div class="perb-tg ${lewat(tg) ? 'danger-text' : ''}">${lewat(tg) ? 'Tenggat lewat' : 'Kesempatan terakhir s.d.'} ${tglPendek(tg)}</div>` : ''}
+          ${editable ? `<div class="perb-aksi">${r.wa_ortu ? `<button class="btn btn-outline btn-sm" data-tm-wa title="Kabari orang tua lewat WhatsApp">${ic('message-circle', 'ic-xs')} Kabari ortu</button>` : '<span class="muted" style="font-size:11.5px">No. WA ortu belum ada</span>'}<button class="btn btn-ghost btn-sm" data-tm-isi title="Tugas sudah dikumpulkan: isi nilainya">${ic('pencil', 'ic-xs')} Isi nilai</button><button class="btn btn-ghost btn-sm" data-tm-ubah title="Ubah tenggat kesempatan terakhir">${ic('calendar', 'ic-xs')} Tenggat</button></div>` : ''}</div>`;
+      }
+      if (!editable) return `<b>${fmt(r.nilai_perbaikan)}</b>`;
+      return `<div class="perb-isi"><input class="input inp-perb" data-perb type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${r.nilai_perbaikan === null || r.nilai_perbaikan === undefined ? '' : r.nilai_perbaikan}" placeholder="0–100" aria-label="Nilai perbaikan ${esc(r.nama)}">${r.tidak_kumpul ? '' : `<button class="btn btn-ghost btn-sm perb-tm-btn" data-tm title="Tandai tidak mengumpulkan tugas perbaikan">TM</button>`}</div>`;
+    };
     const infoBatas = () => {
-      const perlu = d.rows.filter(r => r.perlu_perbaikan), belum = perlu.filter(r => r.nilai_perbaikan === null || r.nilai_perbaikan === undefined);
-      return `${ic('info', 'ic-sm')} <span>Batas bawah nilai rapor kelas ini: <b>${batas}</b>. ${perlu.length ? `<b>${perlu.length} siswa</b> di bawah batas perlu tugas perbaikan${belum.length ? `, <b class="warning-text">${belum.length} belum diisi nilainya</b>` : ', semua sudah diisi'}. Setelah nilai perbaikan diisi, nilai rapornya menjadi ${batas}.` : 'Semua siswa sudah mencapai batas.'} Status Tuntas tetap memakai nilai akhir.</span>`;
+      const perlu = d.rows.filter(r => r.perlu_perbaikan), tk = perlu.filter(r => r.tidak_kumpul), belum = perlu.filter(r => !r.tidak_kumpul && (r.nilai_perbaikan === null || r.nilai_perbaikan === undefined));
+      const rinci = [belum.length ? `<b class="warning-text">${belum.length} belum diisi</b>` : '', tk.length ? `<b class="danger-text">${tk.length} tidak mengumpulkan</b>` : ''].filter(Boolean).join(', ');
+      return `${ic('info', 'ic-sm')} <span>Batas bawah nilai rapor kelas ini: <b>${batas}</b>. ${perlu.length ? `<b>${perlu.length} siswa</b> di bawah batas perlu tugas perbaikan${rinci ? ', ' + rinci : ', semua sudah diisi'}. Setelah nilai perbaikan diisi, nilai rapornya menjadi ${batas}. Bila siswa tidak mengumpulkan, tekan <b>TM</b> dan beri tenggat kesempatan terakhir; selama ditandai, nilai rapornya tetap nilai akhir.` : 'Semua siswa sudah mencapai batas.'} Status Tuntas tetap memakai nilai akhir.</span>`;
     };
     $('#na-body').innerHTML = `
       <div class="card mb" style="background:var(--surface-2);box-shadow:none;border:1px solid var(--border);padding:18px 22px"><div class="flex between flex-wrap" style="gap:12px">
@@ -251,7 +262,7 @@ PAGES['nilai-akhir'] = {
           <td class="n">${sel(r.rata_tugas, 'Tugas', r)}</td><td class="n">${sel(r.rata_uh, 'Ulangan Harian', r)}</td><td class="n">${sel(r.nilai_uts, 'UTS', r)}</td>${uts ? '' : `<td class="n">${sel(r.nilai_uas, 'UAS', r)}</td>`}
           <td class="n">${r.persen_hadir === null ? sel(null, 'Kehadiran', r) : r.persen_hadir + '%'}</td>
           <td class="n">${r.lengkap ? `<b style="font-size:17px" class="${r.nilai_akhir < d.kkm ? 'danger-text' : ''}">${r.nilai_akhir}</b>` : `${badge('Belum lengkap', 'b-gray')}<div class="muted" style="font-size:11.5px;margin-top:3px" title="Nilai sementara dari komponen yang ada">sementara ${fmt(r.na_sementara)}</div>`}</td>
-          ${pakaiBatas ? `<td class="n">${celPerb(r)}</td><td class="n" data-rapor>${celRapor(r)}</td>` : ''}
+          ${pakaiBatas ? `<td class="n" data-perbcel>${celPerb(r)}</td><td class="n" data-rapor>${celRapor(r)}</td>` : ''}
           <td class="n">${badge(r.status)}</td>
           <td>${editable ? `<input class="input" data-desk style="height:40px" value="${esc(r.deskripsi)}" placeholder="${r.lengkap ? '' : 'Tambahkan deskripsi setelah nilai lengkap'}">` : `<span class="muted" style="font-size:13px">${esc(r.deskripsi || '-')}</span>`}</td></tr>`).join('')}</tbody></table></div>
         <div class="tbl-foot"><span>Kelas ${esc(namaKelas(st.kelas_id))} • KKM: ${d.kkm}</span><span class="flex flex-wrap" style="gap:16px"><span class="flex"><span class="dot green"></span> Tuntas: ${d.ringkas.tuntas}</span><span class="flex"><span class="dot red"></span> Belum Tuntas: ${d.ringkas.belum}</span><span class="flex"><span class="dot gray"></span> Belum Lengkap: ${kurang}</span>${pakaiBatas ? `<span class="flex"><span class="dot amber"></span> Perlu Perbaikan: ${d.ringkas.perlu_perbaikan || 0}</span>` : ''}</span></div>`
@@ -279,7 +290,9 @@ PAGES['nilai-akhir'] = {
       if (r.success) {
         r.data.rows.forEach(x => {
           const row = d.rows.find(y => y.siswa_id === x.siswa_id); if (!row) return;
-          row.nilai_perbaikan = x.nilai; row.nilai_rapor = x.nilai === null ? null : batas;
+          row.nilai_perbaikan = x.nilai; row.tidak_kumpul = !!x.tm; row.tenggat_perbaikan = x.tenggat || '';
+          row.nilai_rapor = x.nilai !== null ? batas : x.tm ? row.nilai_akhir : null;
+          if (x.nilai !== null) delete tmIsi[x.siswa_id];
           if (pb.dirty[x.siswa_id] === undefined) { segarkanBaris(x.siswa_id); tandai(x.siswa_id, 'success'); setTimeout(() => tandai(x.siswa_id, ''), 1200); }
         });
         const nb = $('#na-batas'); if (nb) nb.innerHTML = infoBatas();
@@ -306,11 +319,34 @@ PAGES['nilai-akhir'] = {
     Object.keys(pb.dirty).forEach(sid => { const el = $(`tr[data-s="${sid}"] [data-perb]`); if (el) { el.value = pb.dirty[sid] === null ? '' : pb.dirty[sid]; tandai(sid, 'danger'); } });
     // Jangan pindah halaman / finalisasi sebelum nilai perbaikan terkirim
     App.guard = () => Object.keys(pb.dirty).length || pb.busy ? 'Nilai perbaikan masih disimpan. Tunggu sebentar.' : null;
+    const barisDari = el => d.rows.find(x => x.siswa_id === el.closest('tr').dataset.s);
+    const bukaTM = async (r, ubahSaja) => {
+      if (pb.busy || Object.keys(pb.dirty).length) { const beres = await this.tungguPerbaikan(); if (!beres) { toast('Masih ada nilai perbaikan yang gagal tersimpan. Periksa koneksi lalu coba lagi.', 'error'); return; } }
+      const awalTg = r.tenggat_perbaikan && !lewat(r.tenggat_perbaikan) ? r.tenggat_perbaikan : st.tenggatTM || tambahHari(S.today, 7);
+      const el = await confirmDialog({
+        title: ubahSaja ? 'Ubah tenggat kesempatan terakhir' : 'Tandai tidak mengumpulkan?', icon: 'calendar-clock', chip: 'chip-amber',
+        text: `<b>${esc(r.nama)}</b> (nilai akhir ${r.nilai_akhir}, batas ${batas}) belum mengumpulkan tugas perbaikan. Selama ditandai, nilai rapornya tetap <b>${r.nilai_akhir}</b>. Bila tugas dikumpulkan sebelum tenggat, tekan <b>Isi nilai</b>; nilai rapornya menjadi ${batas}.`,
+        extra: `<div class="field" style="margin-top:14px"><label>Tenggat kesempatan terakhir</label><input class="input" type="date" id="tm-tg" value="${awalTg}" min="${S.today}"></div><p class="hint" style="margin:8px 0 0">Setelah disimpan, kabari orang tua dengan tombol <b>Kabari ortu</b>. Siswa ini juga tampil di Rekap Perwalian dan Dashboard Kurikulum untuk ditindaklanjuti.</p>`,
+        ok: 'Simpan', returnEl: true, validate: e => { const ok = !!$('#tm-tg', e).value; if (!ok) $('#tm-tg', e).classList.add('invalid'); return ok; }
+      });
+      if (!el) return;
+      const tg = $('#tm-tg', el).value; st.tenggatTM = tg;
+      const res = await api('rekap.perbaikan', { kelas_id: st.kelas_id, mapel_id: st.mapel_id, rows: [{ siswa_id: r.siswa_id, tm: true, tenggat: tg }] });
+      if (!res.success) { toast(res.message, 'error'); if (res.code === 'LOCKED') this.muat(); return; }
+      Object.assign(r, { tidak_kumpul: true, tenggat_perbaikan: tg, nilai_perbaikan: null, nilai_rapor: r.nilai_akhir, predikat_rapor: r.predikat });
+      delete tmIsi[r.siswa_id];
+      toast(ubahSaja ? 'Tenggat kesempatan terakhir diperbarui.' : res.message, 'success'); this.gambar();
+    };
+    const pesanTM = r => `Assalamu'alaikum warahmatullahi wabarakatuh, Bapak/Ibu${r.nama_ortu ? ' ' + r.nama_ortu : ''}.\n\nKami informasikan bahwa Ananda *${r.nama}* (kelas ${namaKelas(st.kelas_id)}) belum mengumpulkan tugas perbaikan mata pelajaran *${namaMapel(st.mapel_id)}*. Nilai akhir Ananda ${r.nilai_akhir}, sedangkan batas bawah nilai rapor ${batas}.\n\nKami memberi kesempatan terakhir sampai *${hariTanggal(r.tenggat_perbaikan)}*. Bila tugas dikumpulkan sebelum tanggal tersebut, nilai rapor Ananda menjadi ${batas}. Bila tidak, nilai rapor tetap ${r.nilai_akhir}.\n\nMohon bantuan Bapak/Ibu mendampingi Ananda. Terima kasih.\n\n${S.user.nama}\nGuru ${namaMapel(st.mapel_id)}${S.boot.pengaturan && S.boot.pengaturan.nama_sekolah ? ' — ' + S.boot.pengaturan.nama_sekolah : ''}`;
+    $$('[data-tm]').forEach(b => b.onclick = () => bukaTM(barisDari(b), false));
+    $$('[data-tm-ubah]').forEach(b => b.onclick = () => bukaTM(barisDari(b), true));
+    $$('[data-tm-wa]').forEach(b => b.onclick = () => { const r = barisDari(b); bukaTab(linkWa(r.wa_ortu, pesanTM(r))); });
+    $$('[data-tm-isi]').forEach(b => b.onclick = () => { const r = barisDari(b); tmIsi[r.siswa_id] = true; this.gambar(); const inp = $(`tr[data-s="${r.siswa_id}"] [data-perb]`); if (inp) inp.focus(); });
     $('#na-print').onclick = async e => { const btn = e.currentTarget; setBusy(btn, true, 'Menyiapkan…'); const r = await api('cetak.html', { jenis: 'nilai_akhir', kelas_id: st.kelas_id, mapel_id: st.mapel_id, mode: st.mode }); setBusy(btn, false); r.success ? printHtml(r.data.html) : toast(r.message, 'error'); };
     $('#na-xl').onclick = () => {
       const head = ['No', 'NIS', 'Nama Siswa', 'Rata Tugas', 'Rata UH', 'UTS'].concat(uts ? [] : ['UAS']).concat(['% Hadir', 'Nilai Akhir']).concat(pakaiBatas ? ['Nilai Perbaikan', 'Nilai Rapor'] : []).concat(['Predikat', 'Status', 'Deskripsi']);
       const rows = d.rows.map((r, i) => [i + 1, r.nis, r.nama, r.rata_tugas, r.rata_uh, r.nilai_uts].concat(uts ? [] : [r.nilai_uas]).concat([r.persen_hadir, r.lengkap ? r.nilai_akhir : ''])
-        .concat(pakaiBatas ? [r.nilai_perbaikan === null || r.nilai_perbaikan === undefined ? '' : r.nilai_perbaikan, r.nilai_rapor === null || r.nilai_rapor === undefined ? '' : r.nilai_rapor] : [])
+        .concat(pakaiBatas ? [r.tidak_kumpul ? 'Tidak mengumpulkan' : r.nilai_perbaikan === null || r.nilai_perbaikan === undefined ? '' : r.nilai_perbaikan, r.nilai_rapor === null || r.nilai_rapor === undefined ? '' : r.nilai_rapor] : [])
         .concat([pakaiBatas ? r.predikat_rapor : r.predikat, r.status, r.deskripsi]));
       unduhExcel(`Nilai ${uts ? 'UTS' : 'Akhir'} ${namaMapel(st.mapel_id)} ${namaKelas(st.kelas_id)}`, { 'Nilai': [head].concat(rows) });
     };
@@ -320,8 +356,8 @@ PAGES['nilai-akhir'] = {
         fin.disabled = true; const beres = await this.tungguPerbaikan(); fin.disabled = false;
         if (!beres) { toast('Masih ada nilai perbaikan yang gagal tersimpan. Periksa koneksi lalu coba lagi.', 'error'); return; }
       }
-      const belumPerb = pakaiBatas ? d.rows.filter(r => r.perlu_perbaikan && (r.nilai_perbaikan === null || r.nilai_perbaikan === undefined)) : [];
-      if (!kurang && belumPerb.length) { modal({ title: 'Belum bisa difinalisasi', icon: 'circle-alert', chip: 'chip-amber', body: `<p style="margin-top:0">${belumPerb.length} siswa di bawah batas nilai rapor (${batas}) belum diberi nilai perbaikan. Isi kolom <b>Nilai Perbaikan</b> untuk:</p><ul style="padding-left:18px;margin:0">${belumPerb.slice(0, 8).map(r => `<li><b>${esc(r.nama)}</b> — nilai akhir ${r.nilai_akhir}</li>`).join('')}${belumPerb.length > 8 ? '<li>…</li>' : ''}</ul>`, actions: [{ label: 'Mengerti', cls: 'btn-primary' }] }); return; }
+      const belumPerb = pakaiBatas ? d.rows.filter(r => r.perlu_perbaikan && !r.tidak_kumpul && (r.nilai_perbaikan === null || r.nilai_perbaikan === undefined)) : [];
+      if (!kurang && belumPerb.length) { modal({ title: 'Belum bisa difinalisasi', icon: 'circle-alert', chip: 'chip-amber', body: `<p style="margin-top:0">${belumPerb.length} siswa di bawah batas nilai rapor (${batas}) belum diberi nilai perbaikan. Isi kolom <b>Nilai Perbaikan</b>, atau tekan <b>TM</b> bila siswa tidak mengumpulkan sampai tenggat, untuk:</p><ul style="padding-left:18px;margin:0">${belumPerb.slice(0, 8).map(r => `<li><b>${esc(r.nama)}</b> — nilai akhir ${r.nilai_akhir}</li>`).join('')}${belumPerb.length > 8 ? '<li>…</li>' : ''}</ul>`, actions: [{ label: 'Mengerti', cls: 'btn-primary' }] }); return; }
       if (kurang) { modal({ title: 'Belum bisa difinalisasi', icon: 'circle-alert', chip: 'chip-rose', body: `<p style="margin-top:0">${kurang} siswa masih memiliki komponen nilai yang belum lengkap:</p><ul style="padding-left:18px;margin:0">${d.rows.filter(r => !r.lengkap).slice(0, 8).map(r => `<li><b>${esc(r.nama)}</b> — ${esc(r.kurang.join(', '))}</li>`).join('')}${kurang > 8 ? '<li>…</li>' : ''}</ul>`, actions: [{ label: 'Mengerti', cls: 'btn-primary' }] }); return; }
       if (!(await confirmDialog({ title: `Finalisasi ${uts ? 'nilai UTS' : 'nilai akhir'}?`, icon: 'lock', chip: 'chip-lime', text: `Nilai ${esc(namaMapel(st.mapel_id))} kelas ${esc(namaKelas(st.kelas_id))} akan dikunci. Tuntas: <b>${d.ringkas.tuntas}</b> • Belum tuntas: <b>${d.ringkas.belum}</b>. Setelah final, perubahan harus melalui izin bagian kurikulum, dan email pemberitahuan dikirim ke kurikulum.`, ok: 'Ya, Finalisasi' }))) return;
       setBusy(fin, true, 'Memfinalisasi…');
@@ -354,6 +390,12 @@ function teksJam(list) {
 function rentangJamTeks(list) {
   const jp = S.boot.jam_pelajaran || [];
   return teksJam(list).split(',').filter(Boolean).map(b => { const p = b.split('-'), a = jp[+p[0] - 1], z = jp[+(p[1] || p[0]) - 1]; return a && z ? a.mulai + '–' + z.selesai : ''; }).filter(Boolean).join(', ');
+}
+// Riwayat jurnal: jam sama → "Jam ke 1-2 · 07:30-08:50" + label kelas; jam berbeda → satu label per kelas ("7A · Jam 1-2,5")
+function jamPerKelas(e) {
+  const ids = e.kelas_ids || [], jk = e.jam_kelas || {};
+  if (ids.length > 1 && new Set(ids.map(k => jk[k])).size > 1) return ids.map((k, i) => badge(`${e.kelas[i]} · Jam ${jk[k] || '-'}`, 'b-lime')).join('');
+  return `<span class="badge b-outline">${labelJam(e.jam_ke)}${e.waktu ? ' · ' + esc(e.waktu) : ''}</span>${(e.kelas || []).map(k => badge(k, 'b-lime')).join('')}`;
 }
 function labelJam(jamKe) { const t = String(jamKe || '-'); return esc(t.includes(':') ? 'Jam ' + t : 'Jam ke ' + t); }
 // Selama materi disimpan ke server: kunci pilihan materi agar tidak tampak "macet"
@@ -554,8 +596,8 @@ PAGES.jurnal = {
   daftar() {
     const st = this.st, d = st.rekap;
     $('#j-list').innerHTML = `<div class="card-head"><div><h3 class="card-title">Jurnal ${esc(d.label)}</h3><p class="card-sub">${d.entri.length} entri ${d.terkunci ? '• terkunci (sudah dikirim)' : ''}</p></div></div>
-      ${d.entri.length ? d.entri.slice().reverse().map(e => `<div class="entry"><div class="entry-head"><b>${esc(e.hari)}, ${tglPendek(e.tanggal)}</b><span class="badge b-outline">${labelJam(e.jam_ke)}${e.waktu ? ' · ' + esc(e.waktu) : ''}</span>${e.kelas.map(k => badge(k, 'b-lime')).join('')}<span class="muted" style="font-size:13px">${esc(e.mapel)}</span>
-        ${d.terkunci ? '' : `<span style="margin-left:auto" class="flex"><button class="btn btn-ghost btn-icon sm" data-ed="${e.grup_id}" title="Ubah">${ic('pencil', 'ic-sm')}</button><button class="btn btn-ghost btn-icon sm" data-del="${e.grup_id}" title="Hapus">${ic('trash-2', 'ic-sm')}</button></span>`}</div>
+      ${d.entri.length ? d.entri.slice().reverse().map(e => `<div class="entry"><div class="entry-head"><b>${esc(e.hari)}, ${tglPendek(e.tanggal)}</b>${jamPerKelas(e)}<span class="muted" style="font-size:13px">${esc(e.mapel)}</span>
+        ${d.terkunci ? '' : `<span class="flex entry-aksi"><button class="btn btn-ghost btn-icon sm" data-ed="${e.grup_id}" title="Ubah">${ic('pencil', 'ic-sm')}</button><button class="btn btn-ghost btn-icon sm" data-del="${e.grup_id}" title="Hapus">${ic('trash-2', 'ic-sm')}</button></span>`}</div>
         <p><b>Materi:</b> ${esc(e.materi)}</p>${e.tujuan ? `<p><b>Tujuan:</b> ${esc(e.tujuan)}</p>` : ''}<p><b>Kegiatan:</b> ${esc(e.kegiatan).replace(/\n/g, ' ')}</p>
         <p>${e.metode ? `<b>Metode:</b> ${esc(e.metode)} · ` : ''}<b>Tidak hadir:</b> ${esc(e.tidak_hadir || '-')}${e.kendala ? ` · <b>Kendala:</b> ${esc(e.kendala)}` : ''}${e.tindak_lanjut ? ` · <b>Tindak lanjut:</b> ${esc(e.tindak_lanjut)}` : ''}</p></div>`).join('')
         : empty({ icon: 'book-open', title: 'Belum ada jurnal di bulan ini', action: '<button class="btn btn-primary" id="j-ke-isi">Isi Jurnal</button>' })}`;
@@ -599,10 +641,18 @@ PAGES.perwalian = {
             ${d.mapel.length ? `<div class="table-wrap" style="max-height:640px;overflow:auto"><table class="tbl"><thead><tr><th>No</th><th>Nama Siswa</th>${d.mapel.map(m => `<th class="n">${esc(m.nama)}</th>`).join('')}<th class="n">Rata-rata</th></tr></thead><tbody>
               ${d.rows.map((r, i) => `<tr><td class="muted">${i + 1}</td><td class="nowrap b">${esc(r.nama)}</td>${d.mapel.map(m => { const x = r.nilai[m.mapel_id]; return `<td class="n ${x.v !== null && x.v < m.kkm ? 'cell-danger' : ''}">${fmt(x.v)}${x.v !== null && !x.final ? '<sup class="muted">*</sup>' : ''}</td>`; }).join('')}<td class="n b">${fmt(r.rata)}</td></tr>`).join('')}</tbody>
               <tfoot><tr><td></td><td>Rata-rata Kelas</td>${d.rata_mapel.map(x => `<td class="n">${fmt(x)}</td>`).join('')}<td class="n">${fmt(k.rata)}</td></tr></tfoot></table></div>` : empty({ icon: 'book', title: 'Belum ada mapel/penilaian di kelas ini' })}</div>
-          <div class="card"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-amber">${ic('triangle-alert')}</span><div><h3 class="card-title">Siswa Perlu Perhatian</h3><p class="card-sub">Nilai di bawah KKM di lebih dari 1 mata pelajaran</p></div></div></div>
+          <div style="display:grid;gap:22px;min-width:0"><div class="card"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-amber">${ic('triangle-alert')}</span><div><h3 class="card-title">Siswa Perlu Perhatian</h3><p class="card-sub">Nilai di bawah KKM di lebih dari 1 mata pelajaran</p></div></div></div>
             ${d.perhatian.length ? d.perhatian.map(s => `<div class="card-flat card" style="padding:16px;margin-bottom:12px"><div class="flex between"><b style="font-size:15px">${esc(s.nama)}</b>${badge(s.bawah.length + ' Mapel', s.bawah.length > 2 ? 'b-danger' : 'b-warning')}</div><div class="muted" style="font-size:13px;margin:2px 0 8px">Rata-rata: ${fmt(s.rata)}</div><div class="flex flex-wrap" style="gap:6px">${s.bawah.map(x => badge(`${x.mapel}: ${x.v}`, 'b-danger')).join('')}</div></div>`).join('')
             : empty({ icon: 'smile', chip: 'chip-mint', title: 'Tidak ada siswa yang perlu perhatian khusus' })}</div>
+          <div class="card" id="pw-tl"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-rose">${ic('clipboard-x')}</span><div><h3 class="card-title">Belum Mengumpulkan Tugas Perbaikan</h3><p class="card-sub">Nilai rapor tetap nilai asli sampai tugas dikumpulkan</p></div></div></div>
+            ${(d.tindak_lanjut || []).length ? d.tindak_lanjut.map((x, i) => { const lewat = x.tenggat && x.tenggat < S.today; return `<div class="card-flat card" style="padding:14px 16px;margin-bottom:10px"><div class="flex between" style="gap:8px"><b style="font-size:15px">${esc(x.nama)}</b>${badge(x.mapel, 'b-gray')}</div><div class="muted" style="font-size:13px;margin-top:4px">Nilai akhir ${fmt(x.nilai_akhir)} · batas rapor ${x.batas}${x.guru ? ' · ' + esc(x.guru) : ''}</div><div class="flex between flex-wrap" style="margin-top:8px;gap:8px"><span style="font-size:12.5px" class="${lewat && !x.final ? 'danger-text' : 'muted'}">${x.final ? 'Sudah difinalisasi' : x.tenggat ? (lewat ? 'Tenggat lewat ' : 'Kesempatan terakhir s.d. ') + tglPendek(x.tenggat) : ''}</span>${x.wa_ortu && !x.final ? `<button class="btn btn-outline btn-sm" data-pw-wa="${i}">${ic('message-circle', 'ic-xs')} Hubungi ortu</button>` : ''}</div></div>`; }).join('')
+            : empty({ icon: 'circle-check', chip: 'chip-mint', title: 'Tidak ada siswa yang belum mengumpulkan tugas perbaikan' })}</div></div>
         </div>`;
+      $$('[data-pw-wa]').forEach(b => b.onclick = () => {
+        const x = d.tindak_lanjut[+b.dataset.pwWa];
+        const pesan = `Assalamu'alaikum warahmatullahi wabarakatuh, Bapak/Ibu${x.nama_ortu ? ' ' + x.nama_ortu : ''}.\n\nSaya ${S.user.nama}, wali kelas ${d.kelas.nama_kelas}. Ananda *${x.nama}* belum mengumpulkan tugas perbaikan mata pelajaran *${x.mapel}* (nilai akhir ${fmt(x.nilai_akhir)}, batas bawah nilai rapor ${x.batas}).${x.tenggat ? `\n\nKesempatan terakhir sampai *${hariTanggal(x.tenggat)}*. Bila tugas dikumpulkan sebelum tanggal tersebut, nilai rapor Ananda menjadi ${x.batas}; bila tidak, nilai rapor tetap ${fmt(x.nilai_akhir)}.` : ''}\n\nMohon Bapak/Ibu berkenan mendampingi Ananda. Bila diperlukan, kami mengundang Bapak/Ibu untuk berdiskusi di sekolah. Terima kasih.`;
+        bukaTab(linkWa(x.wa_ortu, pesan));
+      });
       const ks = $('#pw-kelas'); if (ks) ks.onchange = () => { st.kelas_id = ks.value; muat(); };
       $('#pw-print').onclick = async e => { const b = e.currentTarget; setBusy(b, true, 'Menyiapkan…'); const r2 = await api('cetak.html', { jenis: 'perwalian', kelas_id: st.kelas_id }); setBusy(b, false); r2.success ? printHtml(r2.data.html) : toast(r2.message, 'error'); };
       $('#pw-xl').onclick = () => unduhExcel(`Rekap Kelas ${d.kelas.nama_kelas}`, { ['Kelas ' + d.kelas.nama_kelas]: [['No', 'NIS', 'Nama', ...d.mapel.map(m => m.nama), 'Rata-rata']].concat(d.rows.map((r, i) => [i + 1, r.nis, r.nama, ...d.mapel.map(m => r.nilai[m.mapel_id].v), r.rata])) });

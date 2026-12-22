@@ -385,6 +385,9 @@ var PENGATURAN_DEFAULT = {
   jam_pengingat: '15',
   hari_sekolah: '1,2,3,4,5',
   aturan_remedial: 'KKM',
+  // Persentase kehadiran: 'alpa' = hanya Alpa yang mengurangi (Hadir ÷ (Hadir + Alpa));
+  // 'kecuali_sakit' = Sakit tidak dihitung; 'semua' = Hadir ÷ seluruh pertemuan tercatat
+  aturan_hadir: 'alpa',
   // Batas bawah nilai rapor (nilai akhir semester) per tingkat. Kosong = tidak ada batas.
   batas_rapor_7: '83',
   batas_rapor_8: '83',
@@ -448,6 +451,14 @@ function hariDalamBulan_(ym) {
   return out;
 }
 function predikat_(na, kkm) { if (na === null) return '-'; if (na >= 90) return 'A'; if (na >= 80) return 'B'; if (na >= kkm) return 'C'; return 'D'; }
+// Persentase kehadiran sesuai aturan sekolah. c = {H,S,I,A}; total = jumlah pertemuan tercatat.
+// Bila semua pertemuan berstatus Sakit/Izin (tidak ada yang dihitung), siswa dianggap 100%.
+function persenHadir_(c, total) {
+  if (!total) return null;
+  var a = setting_('aturan_hadir') || 'alpa';
+  var dasar = a === 'semua' ? total : a === 'kecuali_sakit' ? total - c.S : c.H + c.A;
+  return dasar > 0 ? c.H / dasar * 100 : 100;
+}
 
 // Nomor WA → format 62xxxxxxxx
 function normWa_(s) {
@@ -834,9 +845,13 @@ function penKM_(ta_id, kelas_id, mapel_id) {
 // Nilai perbaikan rapor per siswa untuk satu kelas-mapel: { pen, nilai: { siswa_id: angka } }
 function perbaikanKM_(ta_id, kelas_id, mapel_id) {
   penKM_(ta_id, kelas_id, mapel_id);
-  var pen = _IDX.perbKM[ta_id + '|' + kelas_id + '|' + mapel_id] || null, nilai = {};
-  if (pen) (groupBy_('Nilai', 'penilaian_id')[pen.penilaian_id] || []).forEach(function (n) { var v = num_(n.nilai_awal); if (v !== null) nilai[n.siswa_id] = v; });
-  return { pen: pen, nilai: nilai };
+  var pen = _IDX.perbKM[ta_id + '|' + kelas_id + '|' + mapel_id] || null, nilai = {}, tm = {};
+  if (pen) (groupBy_('Nilai', 'penilaian_id')[pen.penilaian_id] || []).forEach(function (n) {
+    var v = num_(n.nilai_awal);
+    if (v !== null) nilai[n.siswa_id] = v;
+    else if (n.catatan === 'TM') tm[n.siswa_id] = { tenggat: str_(n.tgl_remedial) };   // ditandai "Tidak mengumpulkan"
+  });
+  return { pen: pen, nilai: nilai, tm: tm };
 }
 function hadirKM_(ta_id, kelas_id, mapel_id) {
   if (!_IDX.hadirKM) {
@@ -915,7 +930,7 @@ function hitungRekap_(ta_id, kelas_id, mapel_id, mode, opts) {
   // Nilai akhir semester: batas bawah nilai rapor per tingkat + nilai tugas perbaikan
   var akhir = mode === 'AKHIR', kls = akhir ? by_('Kelas', 'kelas_id', kelas_id) : null;   // Kelas hanya dibaca untuk nilai akhir semester
   var batas = akhir && kls ? batasRapor_(kls.tingkat) : null;
-  var perb = akhir ? perbaikanKM_(ta_id, kelas_id, mapel_id).nilai : {};
+  var perbAll = akhir ? perbaikanKM_(ta_id, kelas_id, mapel_id) : { nilai: {}, tm: {} }, perb = perbAll.nilai, tmKM = perbAll.tm;
   var rows = siswaKelas_(kelas_id).map(function (s) {
     var comp = { TUGAS: [], UH: [], UTS: [], UAS: [] }, semua = [], perMateri = {}, series = {}, awal = {};
     pen.forEach(function (p) {
@@ -931,7 +946,7 @@ function hitungRekap_(ta_id, kelas_id, mapel_id, mode, opts) {
     Object.keys(perMateri).forEach(function (k) { perMateri[k] = r1_(avg_(perMateri[k])); });
     var hs = hadir.filter(function (h) { return h.siswa_id === s.siswa_id; });
     var rekapH = { H: 0, S: 0, I: 0, A: 0 }; hs.forEach(function (h) { if (rekapH[h.status] !== undefined) rekapH[h.status]++; });
-    var persen = hs.length ? rekapH.H / hs.length * 100 : null;
+    var persen = persenHadir_(rekapH, hs.length);
     var nilai = { tugas: avg_(comp.TUGAS), uh: avg_(comp.UH), uts: avg_(comp.UTS), uas: avg_(comp.UAS), hadir: persen };
     var label = { tugas: 'Tugas', uh: 'Ulangan Harian', uts: 'UTS', uas: 'UAS', hadir: 'Kehadiran' };
     var kurang = [], jumlah = 0, bobotAda = 0;
@@ -949,7 +964,9 @@ function hitungRekap_(ta_id, kelas_id, mapel_id, mode, opts) {
     // setelah siswa mengerjakan tugas perbaikan (nilainya dicatat guru). Status tetap dari nilai asli.
     var nPerb = akhir && perb[s.siswa_id] !== undefined ? perb[s.siswa_id] : null;
     var perlu = akhir && lengkap && batas !== null && naBulat < batas;
-    var rapor = !akhir || !lengkap ? null : !perlu ? naBulat : nPerb !== null ? batas : null;
+    // Tidak mengumpulkan tugas perbaikan (ditandai guru): nilai rapor tetap nilai akhir asli
+    var tk = perlu && nPerb === null && tmKM[s.siswa_id] ? tmKM[s.siswa_id] : null;
+    var rapor = !akhir || !lengkap ? null : !perlu ? naBulat : nPerb !== null ? batas : tk ? naBulat : null;
     if (perlu && nPerb !== null) auto += ' Telah menunjukkan usaha melalui tugas perbaikan dengan nilai ' + r1_(nPerb) + '.';
     return {
       siswa_id: s.siswa_id, nis: s.nis, nisn: s.nisn, nama: s.nama, jk: s.jk,
@@ -957,7 +974,7 @@ function hitungRekap_(ta_id, kelas_id, mapel_id, mode, opts) {
       persen_hadir: r0_(persen), hadir: rekapH, total_hadir: hs.length,
       nilai_akhir: lengkap ? naBulat : null, na_sementara: naBulat, lengkap: lengkap, kurang: kurang,
       status: status, predikat: lengkap ? predikat_(naBulat, kkm) : '-',
-      batas: batas, perlu_perbaikan: perlu, nilai_perbaikan: nPerb, nilai_rapor: rapor, predikat_rapor: rapor !== null ? predikat_(rapor, kkm) : '-',
+      batas: batas, perlu_perbaikan: perlu, nilai_perbaikan: nPerb, tidak_kumpul: !!tk, tenggat_perbaikan: tk ? tk.tenggat : '', nilai_rapor: rapor, predikat_rapor: rapor !== null ? predikat_(rapor, kkm) : '-',
       rata: r1_(avg_(semua)), trend: trend_(semua), series: series, awal: awal, per_materi: perMateri,
       deskripsi: desk[s.siswa_id] !== undefined && desk[s.siswa_id] !== '' ? desk[s.siswa_id] : auto, deskripsi_auto: auto
     };
@@ -1183,18 +1200,27 @@ function apiRekap_(ctx, d) {
   rek.rows.forEach(function (r) {
     var s = snap[r.siswa_id]; if (!s) return;
     r.nilai_akhir = num_(s.nilai_akhir); r.status = s.status; r.predikat = s.predikat; r.deskripsi = s.deskripsi; r.lengkap = true; r.dari_snapshot = true;
+    // komponen ikut dari arsip agar angka yang tampil sama persis dengan yang dikunci saat finalisasi
+    r.rata_tugas = num_(s.rata_tugas); r.rata_uh = num_(s.rata_uh); r.nilai_uts = num_(s.nilai_uts); r.nilai_uas = num_(s.nilai_uas); r.persen_hadir = num_(s.persen_hadir);
     if (mode === 'AKHIR') {
       // Finalisasi lama (sebelum ada batas rapor) tidak punya kolom ini: nilai rapornya = nilai akhir saat itu
-      var nr = num_(s.nilai_rapor), np = num_(s.nilai_perbaikan);
+      var nr = num_(s.nilai_rapor), np = num_(s.nilai_perbaikan), tmFinal = s.nilai_perbaikan === 'TM';
       r.nilai_rapor = nr !== null ? nr : r.nilai_akhir; r.nilai_perbaikan = np; r.predikat_rapor = predikat_(r.nilai_rapor, rek.kkm);
-      r.perlu_perbaikan = r.batas !== null && r.nilai_akhir !== null && r.nilai_akhir < r.batas && nr !== null && nr > r.nilai_akhir;
+      r.tidak_kumpul = tmFinal; r.tenggat_perbaikan = tmFinal ? r.tenggat_perbaikan : '';
+      r.perlu_perbaikan = r.batas !== null && r.nilai_akhir !== null && r.nilai_akhir < r.batas && nr !== null && (nr > r.nilai_akhir || tmFinal);
     }
   });
   var pengajuan = f ? all_('PengajuanPerubahan').filter(function (p) { return p.final_id === f.final_id; }).sort(function (a, b) { return String(b.tgl_diajukan).localeCompare(a.tgl_diajukan); })[0] : null;
-  var hitung = { tuntas: 0, belum: 0, kurang: 0, perlu_perbaikan: 0, belum_perbaikan: 0 };
+  var hitung = { tuntas: 0, belum: 0, kurang: 0, perlu_perbaikan: 0, belum_perbaikan: 0, tidak_kumpul: 0 };
   rek.rows.forEach(function (r) {
     if (r.status === 'Tuntas') hitung.tuntas++; else if (r.status === 'Belum Tuntas') hitung.belum++; else hitung.kurang++;
-    if (r.perlu_perbaikan) { hitung.perlu_perbaikan++; if (r.nilai_perbaikan === null) hitung.belum_perbaikan++; }
+    if (r.perlu_perbaikan) {
+      hitung.perlu_perbaikan++;
+      if (r.tidak_kumpul) hitung.tidak_kumpul++; else if (r.nilai_perbaikan === null) hitung.belum_perbaikan++;
+      // nomor WA orang tua hanya untuk siswa yang perlu tugas perbaikan (tombol "Kabari orang tua")
+      var sw = by_('Siswa', 'siswa_id', r.siswa_id) || {}, wa = normWa_(sw.wa_ortu);
+      r.wa_ortu = waValid_(wa) ? wa : ''; r.nama_ortu = sw.nama_ortu || '';
+    }
   });
   return ok_({
     kkm: rek.kkm, mode: mode, batas: rek.batas, bobot: rek.bobot, rows: rek.rows.map(function (r) { delete r.series; delete r.awal; return r; }), ringkas: hitung,
@@ -1222,38 +1248,50 @@ function apiRekapPerbaikan_(ctx, d) {
   cekTulis_(ctx, d.kelas_id, d.mapel_id, ta);
   var f = statusFinal_(d.kelas_id, d.mapel_id, ta.ta_id, 'NILAI_AKHIR');
   if (f && f.status === 'Final') return fail_('Nilai sudah final.', 'LOCKED');
-  var satu = !Array.isArray(d.rows), input = satu ? [{ siswa_id: d.siswa_id, nilai: d.nilai }] : d.rows;
+  // Setiap baris: { siswa_id, nilai } untuk nilai tugas perbaikan, atau { siswa_id, tm: true, tenggat: 'YYYY-MM-DD' }
+  // untuk menandai "Tidak mengumpulkan" beserta tenggat kesempatan terakhir. Nilai kosong tanpa tm = hapus.
+  var satu = !Array.isArray(d.rows), input = satu ? [{ siswa_id: d.siswa_id, nilai: d.nilai, tm: d.tm, tenggat: d.tenggat }] : d.rows;
   if (input.length > 100) return fail_('Terlalu banyak nilai dalam satu kiriman.');
   // validasi semua dulu: bila ada satu yang salah, tidak ada yang ditulis
   var daftar = [], posisi = {};
   for (var i = 0; i < input.length; i++) {
     var it = input[i] || {}, s = by_('Siswa', 'siswa_id', it.siswa_id);
     if (!s || s.kelas_id !== d.kelas_id) return fail_('Siswa tidak ada di kelas ini.');
+    var tm = it.tm === true || it.tm === 'true' || it.tm === 1;
     var kosong = it.nilai === '' || it.nilai === null || it.nilai === undefined, v = kosong ? null : num_(it.nilai);
+    if (tm && !kosong) return fail_('Pilih salah satu untuk ' + s.nama + ': nilai perbaikan atau tanda Tidak mengumpulkan.');
     if (!kosong && (v === null || v < 0 || v > 100)) return fail_('Nilai perbaikan ' + s.nama + ' harus 0–100.');
     if (v !== null) v = Math.round(v * 10) / 10;
-    if (posisi[s.siswa_id] !== undefined) daftar[posisi[s.siswa_id]].v = v;
-    else { posisi[s.siswa_id] = daftar.length; daftar.push({ s: s, v: v }); }
+    var tg = tm ? str_(it.tenggat) : '';
+    if (tm && !/^\d{4}-\d{2}-\d{2}$/.test(tg)) return fail_('Isi tanggal tenggat kesempatan terakhir untuk ' + s.nama + '.');
+    var item = { s: s, v: v, tm: tm, tg: tg };
+    if (posisi[s.siswa_id] !== undefined) daftar[posisi[s.siswa_id]] = item;
+    else { posisi[s.siswa_id] = daftar.length; daftar.push(item); }
   }
+  var keluar = function (x) { return { siswa_id: x.s.siswa_id, nilai: x.v, tm: x.tm, tenggat: x.tg }; };
   var hasil = function (pesan) {
-    return satu ? ok_({ nilai: daftar.length ? daftar[0].v : null }, pesan || (daftar[0] && daftar[0].v === null ? 'Nilai perbaikan dihapus.' : 'Nilai perbaikan tersimpan.'))
-      : ok_({ rows: daftar.map(function (x) { return { siswa_id: x.s.siswa_id, nilai: x.v }; }) }, pesan || (daftar.length + ' nilai perbaikan tersimpan.'));
+    if (satu) { var x = daftar[0] || { v: null, tm: false, tg: '' }; return ok_({ nilai: x.v, tm: x.tm, tenggat: x.tg }, pesan || (x.tm ? 'Ditandai tidak mengumpulkan tugas perbaikan.' : x.v === null ? 'Nilai perbaikan dihapus.' : 'Nilai perbaikan tersimpan.')); }
+    return ok_({ rows: daftar.map(keluar) }, pesan || (daftar.length + ' data perbaikan tersimpan.'));
   };
   if (!daftar.length) return hasil('Tidak ada perubahan.');
   var pen = perbaikanKM_(ta.ta_id, d.kelas_id, d.mapel_id).pen;
   if (!pen) {
-    if (daftar.every(function (x) { return x.v === null; })) return hasil();
+    if (daftar.every(function (x) { return x.v === null && !x.tm; })) return hasil();
     pen = ins_('Penilaian', [{ penilaian_id: id_('PNL'), tanggal: today_(), pertemuan_ke: '', jenis: JENIS_PERBAIKAN, judul: 'Perbaikan nilai rapor', materi_id: '', mapel_id: d.mapel_id, kelas_id: d.kelas_id, user_id: ctx.user.user_id, ta_id: ta.ta_id, dibuat_pada: nowStr_() }])[0];
   }
   var ada = {}; (groupBy_('Nilai', 'penilaian_id')[pen.penilaian_id] || []).forEach(function (n) { if (!ada[n.siswa_id]) ada[n.siswa_id] = n; });
   var tambah = [], ubah = [], hapus = {}, logs = [], now = nowStr_(), u = ctx.user, ket = namaMapel_(d.mapel_id) + ' ' + namaKelas_(d.kelas_id);
   daftar.forEach(function (x) {
     var n = ada[x.s.siswa_id], lama = n ? num_(n.nilai_awal) : null;
-    if (lama === x.v && (n || x.v === null)) return;                    // tidak berubah
-    if (x.v === null) hapus[n.nilai_id] = 1;
-    else if (n) ubah.push({ id: n.nilai_id, patch: { nilai_awal: x.v, diubah_pada: now } });
-    else tambah.push({ nilai_id: id_('NIL'), penilaian_id: pen.penilaian_id, siswa_id: x.s.siswa_id, nilai_awal: x.v, nilai_remedial: '', tgl_remedial: '', catatan: '', diubah_pada: now });
-    logs.push({ log_id: id_('LOG'), waktu: now, user_id: u.user_id, nama_user: u.nama, kategori: 'Perubahan Nilai', aksi: 'Nilai perbaikan rapor ' + x.s.nama + ' — ' + ket, data: taLabel_(ta), nilai_lama: lama === null ? '' : lama, nilai_baru: x.v === null ? '' : x.v });
+    var lamaTm = !!(n && lama === null && n.catatan === 'TM'), lamaTg = lamaTm ? str_(n.tgl_remedial) : '';
+    if (x.tm ? lamaTm && lamaTg === x.tg : x.v === null ? !n : lama === x.v && !!n) return;      // tidak berubah
+    var patch = x.tm ? { nilai_awal: '', catatan: 'TM', tgl_remedial: x.tg, diubah_pada: now } : { nilai_awal: x.v, catatan: '', tgl_remedial: '', diubah_pada: now };
+    if (!x.tm && x.v === null) hapus[n.nilai_id] = 1;
+    else if (n) ubah.push({ id: n.nilai_id, patch: patch });
+    else tambah.push({ nilai_id: id_('NIL'), penilaian_id: pen.penilaian_id, siswa_id: x.s.siswa_id, nilai_awal: patch.nilai_awal, nilai_remedial: '', tgl_remedial: patch.tgl_remedial, catatan: patch.catatan, diubah_pada: now });
+    logs.push({ log_id: id_('LOG'), waktu: now, user_id: u.user_id, nama_user: u.nama, kategori: 'Perubahan Nilai',
+      aksi: (x.tm ? 'Tidak mengumpulkan tugas perbaikan ' : 'Nilai perbaikan rapor ') + x.s.nama + ' — ' + ket, data: taLabel_(ta),
+      nilai_lama: lamaTm ? 'TM s.d. ' + lamaTg : lama === null ? '' : lama, nilai_baru: x.tm ? 'TM s.d. ' + x.tg : x.v === null ? '' : x.v });
   });
   if (tambah.length) ins_('Nilai', tambah);
   if (ubah.length) updMany_('Nilai', 'nilai_id', ubah);
@@ -1272,8 +1310,8 @@ function apiFinalisasi_(ctx, d) {
   if (!rek.rows.length) return fail_('Belum ada siswa di kelas ini.');
   var kurang = rek.rows.filter(function (r) { return !r.lengkap; });
   if (kurang.length) return fail_('Masih ada ' + kurang.length + ' siswa dengan komponen belum lengkap: ' + kurang.slice(0, 3).map(function (r) { return r.nama + ' (' + r.kurang.join(', ') + ')'; }).join('; ') + (kurang.length > 3 ? '; …' : '') + '.');
-  var belumPerb = rek.rows.filter(function (r) { return r.perlu_perbaikan && r.nilai_perbaikan === null; });
-  if (belumPerb.length) return fail_('Masih ada ' + belumPerb.length + ' siswa di bawah batas nilai rapor (' + rek.batas + ') yang belum diberi nilai perbaikan: ' + belumPerb.slice(0, 3).map(function (r) { return r.nama + ' (' + r.nilai_akhir + ')'; }).join('; ') + (belumPerb.length > 3 ? '; …' : '') + '.', 'BELUM_PERBAIKAN');
+  var belumPerb = rek.rows.filter(function (r) { return r.perlu_perbaikan && r.nilai_perbaikan === null && !r.tidak_kumpul; });
+  if (belumPerb.length) return fail_('Masih ada ' + belumPerb.length + ' siswa di bawah batas nilai rapor (' + rek.batas + ') yang belum diberi nilai perbaikan atau tanda Tidak mengumpulkan: ' + belumPerb.slice(0, 3).map(function (r) { return r.nama + ' (' + r.nilai_akhir + ')'; }).join('; ') + (belumPerb.length > 3 ? '; …' : '') + '.', 'BELUM_PERBAIKAN');
   var f = statusFinal_(d.kelas_id, d.mapel_id, ta.ta_id, jenis);
   if (f && f.status === 'Final') return fail_('Nilai sudah final.');
   if (f) upd_('StatusFinal', 'final_id', f.final_id, { status: 'Final', tgl_final: nowStr_(), user_id: ctx.user.user_id });
@@ -1281,7 +1319,7 @@ function apiFinalisasi_(ctx, d) {
   del_('SnapshotNilai', function (x) { return x.final_id === f.final_id; });
   ins_('SnapshotNilai', rek.rows.map(function (r) {
     return { snapshot_id: id_('SNP'), final_id: f.final_id, siswa_id: r.siswa_id, rata_tugas: r.rata_tugas, rata_uh: r.rata_uh, nilai_uts: r.nilai_uts, nilai_uas: r.nilai_uas === null ? '' : r.nilai_uas, persen_hadir: r.persen_hadir, nilai_akhir: r.nilai_akhir, predikat: r.predikat, status: r.status, deskripsi: r.deskripsi, dibuat_pada: nowStr_(),
-      nilai_perbaikan: r.nilai_perbaikan === null || r.nilai_perbaikan === undefined ? '' : r.nilai_perbaikan, nilai_rapor: r.nilai_rapor === null || r.nilai_rapor === undefined ? '' : r.nilai_rapor };
+      nilai_perbaikan: r.tidak_kumpul ? 'TM' : r.nilai_perbaikan === null || r.nilai_perbaikan === undefined ? '' : r.nilai_perbaikan, nilai_rapor: r.nilai_rapor === null || r.nilai_rapor === undefined ? '' : r.nilai_rapor };
   }));
   var judul = (mode === 'UTS' ? 'Nilai UTS ' : 'Nilai Akhir ') + namaMapel_(d.mapel_id) + ' ' + namaKelas_(d.kelas_id);
   log_(ctx, 'Finalisasi', 'Finalisasi ' + judul, taLabel_(ta), 'Draft', 'Final');
@@ -1609,10 +1647,16 @@ function apiJurnalKirim_(ctx, d) {
 function nilaiMapelKelas_(ta, kelas_id, mapel_id) {
   var f = statusFinal_(kelas_id, mapel_id, ta.ta_id, 'NILAI_AKHIR'), map = {};
   if (f && f.status === 'Final') {
-    all_('SnapshotNilai').filter(function (x) { return x.final_id === f.final_id; }).forEach(function (x) { map[x.siswa_id] = { v: num_(x.nilai_akhir), final: true }; });
+    all_('SnapshotNilai').filter(function (x) { return x.final_id === f.final_id; }).forEach(function (x) {
+      map[x.siswa_id] = { v: num_(x.nilai_akhir), final: true };
+      if (x.nilai_perbaikan === 'TM') map[x.siswa_id].tk = { tenggat: '' };
+    });
     return map;
   }
-  hitungRekap_(ta.ta_id, kelas_id, mapel_id, 'AKHIR').rows.forEach(function (r) { map[r.siswa_id] = { v: r.na_sementara, final: false }; });
+  hitungRekap_(ta.ta_id, kelas_id, mapel_id, 'AKHIR').rows.forEach(function (r) {
+    map[r.siswa_id] = { v: r.na_sementara, final: false };
+    if (r.tidak_kumpul) map[r.siswa_id].tk = { tenggat: r.tenggat_perbaikan };    // tidak mengumpulkan tugas perbaikan
+  });
   return map;
 }
 function dataPerwalian_(ta, kelas_id) {
@@ -1620,12 +1664,18 @@ function dataPerwalian_(ta, kelas_id) {
     return all_('Penugasan').some(function (p) { return p.ta_id === ta.ta_id && p.kelas_id === kelas_id && p.mapel_id === m.mapel_id; }) || penKM_(ta.ta_id, kelas_id, m.mapel_id).length;
   });
   var nilai = {}; mapel.forEach(function (m) { nilai[m.mapel_id] = nilaiMapelKelas_(ta, kelas_id, m.mapel_id); });
-  var semua = [], tuntasSemua = 0, perhatian = [];
+  var semua = [], tuntasSemua = 0, perhatian = [], tindak = [];
+  var kls = by_('Kelas', 'kelas_id', kelas_id), batas = kls ? batasRapor_(kls.tingkat) : null;
   var rows = siswaKelas_(kelas_id).map(function (s) {
     var v = {}, bawah = [], lengkap = true;
     mapel.forEach(function (m) {
       var x = nilai[m.mapel_id][s.siswa_id] || { v: null, final: false };
       v[m.mapel_id] = x; if (x.v === null) lengkap = false; else { semua.push(x.v); if (x.v < kkm_(m.mapel_id)) bawah.push({ mapel: m.nama_mapel, v: x.v }); }
+      if (x.tk) {
+        var wa = normWa_(s.wa_ortu), guru = by_('Users', 'user_id', pengampu_(kelas_id, m.mapel_id, ta.ta_id));
+        tindak.push({ siswa_id: s.siswa_id, nama: s.nama, mapel: m.nama_mapel, guru: guru ? guru.nama : '', nilai_akhir: x.v, batas: batas, tenggat: x.tk.tenggat, final: x.final, wa_ortu: waValid_(wa) ? wa : '', nama_ortu: s.nama_ortu || '' });
+        delete x.tk;
+      }
     });
     var rata = r1_(avg_(mapel.map(function (m) { return v[m.mapel_id].v; })));
     if (lengkap && !bawah.length && mapel.length) tuntasSemua++;
@@ -1636,7 +1686,8 @@ function dataPerwalian_(ta, kelas_id) {
   return {
     kelas: by_('Kelas', 'kelas_id', kelas_id), ta_label: taLabel_(ta), mapel: mapel.map(function (m) { return { mapel_id: m.mapel_id, nama: m.nama_mapel, kkm: kkm_(m.mapel_id) }; }),
     rows: rows, rata_mapel: mapel.map(function (m) { return r1_(avg_(rows.map(function (r) { return r.nilai[m.mapel_id].v; }))); }),
-    kpi: { total: rows.length, rata: r1_(avg_(semua)), tuntas_semua: tuntasSemua, perhatian: perhatian.length }, perhatian: perhatian
+    kpi: { total: rows.length, rata: r1_(avg_(semua)), tuntas_semua: tuntasSemua, perhatian: perhatian.length }, perhatian: perhatian,
+    tindak_lanjut: tindak.sort(function (a, b) { return String(a.tenggat || '9').localeCompare(String(b.tenggat || '9')) || String(a.nama).localeCompare(b.nama); })
   };
 }
 function apiPerwalian_(ctx, d) {
@@ -1662,7 +1713,7 @@ function apiArsip_(ctx, d) {
         jenis: f.jenis, tgl_final: f.tgl_final, kkm: kkm_(d.mapel_id), mapel: namaMapel_(d.mapel_id), kelas: namaKelas_(d.kelas_id),
         rows: all_('SnapshotNilai').filter(function (x) { return x.final_id === f.final_id; }).map(function (x) {
           var s = by_('Siswa', 'siswa_id', x.siswa_id) || {};
-          return { siswa_id: x.siswa_id, nisn: s.nisn, nis: s.nis, nama: s.nama || '-', rata_tugas: num_(x.rata_tugas), rata_uh: num_(x.rata_uh), nilai_uts: num_(x.nilai_uts), nilai_uas: num_(x.nilai_uas), persen_hadir: num_(x.persen_hadir), nilai_akhir: num_(x.nilai_akhir), nilai_perbaikan: num_(x.nilai_perbaikan), nilai_rapor: num_(x.nilai_rapor) !== null ? num_(x.nilai_rapor) : num_(x.nilai_akhir), predikat: x.predikat, status: x.status, deskripsi: x.deskripsi };
+          return { siswa_id: x.siswa_id, nisn: s.nisn, nis: s.nis, nama: s.nama || '-', rata_tugas: num_(x.rata_tugas), rata_uh: num_(x.rata_uh), nilai_uts: num_(x.nilai_uts), nilai_uas: num_(x.nilai_uas), persen_hadir: num_(x.persen_hadir), nilai_akhir: num_(x.nilai_akhir), nilai_perbaikan: num_(x.nilai_perbaikan), tidak_kumpul: x.nilai_perbaikan === 'TM', nilai_rapor: num_(x.nilai_rapor) !== null ? num_(x.nilai_rapor) : num_(x.nilai_akhir), predikat: x.predikat, status: x.status, deskripsi: x.deskripsi };
         }).filter(cari).sort(function (a, b) { return String(a.nama).localeCompare(b.nama); })
       };
     }
@@ -1794,10 +1845,10 @@ function tplNilaiAkhir_(r, ta, kelas_id, mapel_id) {
   h += '<table class="t"><tr><th class="c" style="width:3%">No</th><th style="width:8%">NIS</th><th style="width:17%">Nama Siswa</th><th class="c">Tugas</th><th class="c">UH</th><th class="c">UTS</th>' + (r.mode === 'UTS' ? '' : '<th class="c">UAS</th>') + '<th class="c">% Hadir</th><th class="c">Nilai Akhir</th>' + (rapor ? '<th class="c">Nilai Perbaikan</th><th class="c">Nilai Rapor</th>' : '') + '<th class="c">Pred.</th><th class="c">Status</th><th style="width:' + (rapor ? 24 : 28) + '%">Deskripsi Capaian</th></tr>';
   r.rows.forEach(function (x, i) {
     h += '<tr><td class="c">' + (i + 1) + '</td><td>' + esc_(x.nis) + '</td><td>' + esc_(x.nama) + '</td><td class="c">' + fmtN_(x.rata_tugas) + '</td><td class="c">' + fmtN_(x.rata_uh) + '</td><td class="c">' + fmtN_(x.nilai_uts) + '</td>' + (r.mode === 'UTS' ? '' : '<td class="c">' + fmtN_(x.nilai_uas) + '</td>') +
-      '<td class="c">' + fmtN_(x.persen_hadir) + '</td><td class="c b ' + (x.nilai_akhir !== null && x.nilai_akhir < r.kkm ? 'no' : '') + '">' + fmtN_(x.lengkap ? x.nilai_akhir : null) + '</td>' + (rapor ? '<td class="c">' + fmtN_(x.nilai_perbaikan) + '</td><td class="c b">' + fmtN_(x.nilai_rapor) + '</td>' : '') + '<td class="c">' + esc_(rapor ? x.predikat_rapor : x.predikat) + '</td><td class="c">' + esc_(x.status) + '</td><td>' + esc_(x.deskripsi) + '</td></tr>';
+      '<td class="c">' + fmtN_(x.persen_hadir) + '</td><td class="c b ' + (x.nilai_akhir !== null && x.nilai_akhir < r.kkm ? 'no' : '') + '">' + fmtN_(x.lengkap ? x.nilai_akhir : null) + '</td>' + (rapor ? '<td class="c">' + (x.tidak_kumpul ? 'TM' : fmtN_(x.nilai_perbaikan)) + '</td><td class="c b">' + fmtN_(x.nilai_rapor) + '</td>' : '') + '<td class="c">' + esc_(rapor ? x.predikat_rapor : x.predikat) + '</td><td class="c">' + esc_(x.status) + '</td><td>' + esc_(x.deskripsi) + '</td></tr>';
   });
   h += '</table>';
-  if (rapor && r.batas !== null && r.batas !== undefined) h += '<div class="mut" style="margin-top:6px">Batas bawah nilai rapor kelas ini: ' + r.batas + '. Siswa yang nilai akhirnya di bawah batas mengerjakan tugas perbaikan, lalu nilai rapornya menjadi ' + r.batas + '. Predikat mengikuti nilai rapor; status ketuntasan mengikuti nilai akhir.</div>';
+  if (rapor && r.batas !== null && r.batas !== undefined) h += '<div class="mut" style="margin-top:6px">Batas bawah nilai rapor kelas ini: ' + r.batas + '. Siswa yang nilai akhirnya di bawah batas mengerjakan tugas perbaikan, lalu nilai rapornya menjadi ' + r.batas + '. TM = tidak mengumpulkan tugas perbaikan sampai tenggat kesempatan terakhir; nilai rapornya tetap nilai akhir. Predikat mengikuti nilai rapor; status ketuntasan mengikuti nilai akhir.</div>';
   h += ttdHtml_(s, 'Guru Mata Pelajaran', guru ? guru.nama : '', guru ? guru.nip : '');
   return halaman_('Daftar Nilai ' + namaMapel_(mapel_id) + ' ' + namaKelas_(kelas_id), h, true);
 }
@@ -1870,7 +1921,10 @@ function apiDashKurikulum_(ctx, d) {
     pairs[p.kelas_id + '|' + p.mapel_id].users.push(p.user_id);
   });
   var pairList = Object.keys(pairs).map(function (k) { return pairs[k]; });
-  var perhatian = {}, perKelas = {}, hadirAll = [], perUser = {}, final = 0;
+  var perhatian = {}, perKelas = {}, hadirAll = [], perUser = {}, final = 0, tindak = [];
+  // laporan orang tua yang sudah dikirim bulan ini: siswa|mapel
+  var blnIni = tgl.slice(0, 7), lapBulan = {};
+  all_('RiwayatLaporan').forEach(function (l) { if (l.ta_id === ta.ta_id && String(l.dikirim_wa_pada).slice(0, 7) === blnIni) lapBulan[l.siswa_id + '|' + l.mapel_id] = 1; });
   pairList.forEach(function (pr) {
     var rek = hitungRekap_(ta.ta_id, pr.kelas_id, pr.mapel_id, 'AKHIR');
     var f = statusFinal_(pr.kelas_id, pr.mapel_id, ta.ta_id, 'NILAI_AKHIR'), isFinal = !!(f && f.status === 'Final');
@@ -1879,8 +1933,10 @@ function apiDashKurikulum_(ctx, d) {
       if (r.rata !== null && r.rata < rek.kkm) perhatian[r.siswa_id] = 1;
       if (r.persen_hadir !== null) hadirAll.push(r.persen_hadir);
       if (r.rata !== null) (perKelas[pr.kelas_id] = perKelas[pr.kelas_id] || []).push(r.rata);
+      if (r.tidak_kumpul && !isFinal) tindak.push({ nama: r.nama, kelas: namaKelas_(pr.kelas_id), mapel: namaMapel_(pr.mapel_id), guru: namaUser_(pengampu_(pr.kelas_id, pr.mapel_id, ta.ta_id)), nilai_akhir: r.nilai_akhir, batas: r.batas, tenggat: r.tenggat_perbaikan });
     });
-    uniq_(pr.users).forEach(function (u) { (perUser[u] = perUser[u] || []).push({ kelengkapan: rek.penilaian.length ? rek.kelengkapan : 0, final: isFinal }); });
+    var nLap = rek.rows.filter(function (r) { return lapBulan[r.siswa_id + '|' + pr.mapel_id]; }).length;
+    uniq_(pr.users).forEach(function (u) { (perUser[u] = perUser[u] || []).push({ kelengkapan: rek.penilaian.length ? rek.kelengkapan : 0, final: isFinal, lap: nLap, siswa: rek.rows.length }); });
   });
   var sekolah = hariSekolah_(tgl) && tgl >= ta.tgl_mulai && tgl <= ta.tgl_selesai && ta.status === 'Aktif';
   var statusGuru = aktif.filter(function (u) { return perUser[u.user_id]; }).map(function (u) {
@@ -1890,7 +1946,8 @@ function apiDashKurikulum_(ctx, d) {
       user_id: u.user_id, nama: u.nama, mapel: labelMapelKelas_(u.user_id, ta.ta_id),
       jurnal: st.length ? (st.every(function (x) { return x.sudah; }) ? 'Sudah' : 'Belum') : '-',
       kelengkapan: Math.round(avg_(list.map(function (x) { return x.kelengkapan; })) || 0),
-      final: nf === list.length ? 'Tuntas' : nf ? 'Proses' : 'Belum', final_n: nf, final_total: list.length
+      final: nf === list.length ? 'Tuntas' : nf ? 'Proses' : 'Belum', final_n: nf, final_total: list.length,
+      laporan_n: list.reduce(function (a, x) { return a + x.lap; }, 0), laporan_total: list.reduce(function (a, x) { return a + x.siswa; }, 0)
     };
   }).sort(function (a, b) { return (a.jurnal === 'Belum' ? 0 : 1) - (b.jurnal === 'Belum' ? 0 : 1) || a.kelengkapan - b.kelengkapan; });
   var bln = tgl.slice(0, 7);
@@ -1919,7 +1976,7 @@ function apiDashKurikulum_(ctx, d) {
       pendaftar_baru: baru.length, laporan: all_('RiwayatLaporan').filter(function (l) { return String(l.dikirim_wa_pada).slice(0, 7) === bln; }).length,
       kehadiran: hadirAll.length ? Math.round(avg_(hadirAll)) : null
     },
-    status_guru: statusGuru, chart_kelas: kelasChart, tren: tren, kkm: d.mapel_id ? kkm_(d.mapel_id) : 75,
+    status_guru: statusGuru, tindak_lanjut: tindak.sort(function (a, b) { return String(a.tenggat || '9').localeCompare(String(b.tenggat || '9')); }), bulan_label: bulanIndo_(blnIni), chart_kelas: kelasChart, tren: tren, kkm: d.mapel_id ? kkm_(d.mapel_id) : 75,
     reset: users.filter(function (u) { return u.minta_reset === '1'; }).map(function (u) { return { user_id: u.user_id, nama: u.nama }; }),
     baru: baru.map(function (u) { return { user_id: u.user_id, nama: u.nama, dibuat_pada: u.dibuat_pada }; }),
     ta_label: taLabel_(ta), hari_sekolah: sekolah, diperbarui: nowStr_()
@@ -2205,6 +2262,7 @@ function apiPengaturanSimpan_(ctx, d) {
   if (d.aturan_remedial !== undefined && ['KKM', 'PENUH'].indexOf(d.aturan_remedial) < 0) return fail_('Aturan remedial tidak dikenal.');
   var salahBatas = ['7', '8', '9'].filter(function (t) { var k = 'batas_rapor_' + t, v = d[k]; if (v === undefined || str_(v) === '') return false; var n = num_(v); if (n === null || n < 1 || n > 100) return true; d[k] = String(Math.round(n)); return false; });
   if (d.hijriah !== undefined && ['0', 'mundur', 'maju', 'off'].indexOf(String(d.hijriah)) < 0) return fail_('Pilihan tanggal Hijriah tidak dikenal.');
+  if (d.aturan_hadir !== undefined && ['alpa', 'kecuali_sakit', 'semua'].indexOf(String(d.aturan_hadir)) < 0) return fail_('Aturan perhitungan kehadiran tidak dikenal.');
   if (salahBatas.length) return fail_('Batas nilai rapor kelas ' + salahBatas.join(', ') + ' harus angka 1–100 (kosongkan bila tidak ada batas).');
   if (d.logo_data !== undefined && d.logo_data !== '' && !(/^data:image\/(png|jpeg|webp);base64,/.test(d.logo_data) && d.logo_data.length < 48000)) return fail_('Logo harus gambar PNG/JPG berukuran kecil.');
   if (d.app_url !== undefined && d.app_url && !/^https:\/\//.test(d.app_url)) return fail_('Alamat aplikasi harus diawali https://');

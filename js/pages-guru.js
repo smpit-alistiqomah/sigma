@@ -83,31 +83,38 @@ function tglHijriah(iso, aturan) {
     return ' · ' + f.format(t).replace(/\s*(H|AH)$/, '') + ' H';
   } catch (e) { return ''; }
 }
-// Ringkasan hari ini di sisi kanan banner (memakai data Beranda yang sudah dimuat, tanpa permintaan tambahan)
-function isiRingkasan(d) {
-  const el = $('#b-ringkas'); if (!el) return;
-  const k = d.kpi, jd = d.jadwal || [], belum = jd.filter(j => !j.sudah), pct = Math.max(0, Math.min(100, k.kelengkapan || 0)), b0 = belum[0];
-  const r = 21, kel = 2 * Math.PI * r;
-  const cincin = `<svg class="rk-cincin" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="${r}" class="rk-c0"/><circle cx="27" cy="27" r="${r}" class="rk-c1" stroke-dasharray="${(kel * pct / 100).toFixed(1)} ${kel.toFixed(1)}" transform="rotate(-90 27 27)"/><text x="27" y="31.5" text-anchor="middle">${pct}%</text></svg>`;
-  const jurnalHref = b0 ? `#/jurnal?tanggal=${S.today}&kelas=${b0.kelas_id}&mapel=${b0.mapel_id}&jam=${encodeURIComponent(b0.jam_ke)}` : '#/jurnal';
-  const teksJadwal = !d.hari_sekolah ? 'Bukan hari sekolah' : jd.length ? `${jd.length} jadwal hari ini` : 'Tidak ada jadwal';
-  const teksJurnal = !jd.length ? 'Tidak ada jurnal hari ini' : belum.length ? `${belum.length} jurnal belum diisi` : 'Jurnal hari ini lengkap';
-  const teksKkm = k.bawah_kkm ? `${k.bawah_kkm} siswa di bawah KKM` : 'Semua siswa di atas KKM';
-  const baris = (href, ikon, warna, teks, ekor) => `<${href ? `a href="${href}"` : 'div'} class="rk-row">${ic(ikon, 'ic-sm rk-i ' + warna)}<span class="rk-t">${teks}</span>${ekor || ''}${href ? ic('chevron-right', 'ic-xs rk-go') : ''}</${href ? 'a' : 'div'}>`;
-  // label kelas (maks. 3 + sisanya); hijau = jurnal kelas itu sudah diisi
-  const chips = jd.slice(0, 3).map(j => `<i class="${j.sudah ? 'ok' : ''}" title="Kelas ${esc(j.kelas)}: jurnal ${j.sudah ? 'sudah' : 'belum'} diisi">${esc(j.kelas)}</i>`).join('') + (jd.length > 3 ? `<i class="lagi">+${jd.length - 3}</i>` : '');
+// Panel "Ringkasan hari ini" di sisi kanan banner (dipakai Beranda Guru & Dashboard Kurikulum).
+// o = { persen, labelCincin, judulCincin, baris:[{ikon, warna, teks, href|aksi, ekor}], pil:[{ikon, warna, teks, href|aksi}] }
+function gambarRingkasan(el, o) {
+  if (!el) return;
+  const pct = Math.max(0, Math.min(100, Math.round(o.persen || 0))), r = 21, kel = 2 * Math.PI * r;
+  const cincin = `<svg class="rk-cincin" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="${r}" class="rk-c0"/>${pct ? `<circle cx="27" cy="27" r="${r}" class="rk-c1" stroke-dasharray="${(kel * pct / 100).toFixed(1)} ${kel.toFixed(1)}" transform="rotate(-90 27 27)"/>` : ''}<text x="27" y="31.5" text-anchor="middle">${pct}%</text></svg>`;
+  const buka = x => x.href ? `a href="${x.href}"` : x.aksi ? `button type="button" data-rk="${x.aksi}"` : 'div';
+  const tutup = x => x.href ? 'a' : x.aksi ? 'button' : 'div';
+  const baris = x => `<${buka(x)} class="rk-row">${ic(x.ikon, 'ic-sm rk-i ' + (x.warna || 'putih'))}<span class="rk-t">${x.teks}</span>${x.ekor || ''}${x.href || x.aksi ? ic('chevron-right', 'ic-xs rk-go') : ''}</${tutup(x)}>`;
+  const pil = x => `<${buka(x)} class="rk-pill ${x.warna || ''}">${ic(x.ikon, 'ic-xs')} ${x.teks}</${tutup(x)}>`;
   el.innerHTML = `
     <div class="rk-panel"><span class="rk-label">Ringkasan hari ini</span>
-      <div class="rk-body"><div class="rk-ring" title="Kelengkapan nilai seluruh kelas Anda">${cincin}<small>nilai lengkap</small></div>
-        <div class="rk-rows">
-          ${baris('', 'calendar', 'putih', teksJadwal, chips ? `<span class="rk-chips">${chips}</span>` : '')}
-          ${baris(jd.length ? jurnalHref : '', belum.length ? 'book-open' : 'circle-check', belum.length ? 'amber' : 'hijau', teksJurnal)}
-          ${baris('#/perkembangan', k.bawah_kkm ? 'triangle-alert' : 'smile', k.bawah_kkm ? 'merah' : 'hijau', teksKkm)}
-        </div></div></div>
-    <div class="rk-pills">
-      ${jd.length ? `<a class="rk-pill ${belum.length ? 'amber' : 'hijau'}" href="${jurnalHref}">${ic(belum.length ? 'book-open' : 'circle-check', 'ic-xs')} ${belum.length ? `${belum.length} jurnal belum diisi` : 'Jurnal lengkap'}</a>` : `<span class="rk-pill">${ic('calendar', 'ic-xs')} ${teksJadwal}</span>`}
-      <a class="rk-pill ${k.bawah_kkm ? 'merah' : 'hijau'}" href="#/perkembangan">${ic(k.bawah_kkm ? 'triangle-alert' : 'smile', 'ic-xs')} ${k.bawah_kkm ? `${k.bawah_kkm} di bawah KKM` : 'Semua ≥ KKM'}</a>
-    </div>`;
+      <div class="rk-body"><div class="rk-ring" title="${esc(o.judulCincin || '')}">${cincin}<small>${esc(o.labelCincin)}</small></div>
+        <div class="rk-rows">${o.baris.map(baris).join('')}</div></div></div>
+    <div class="rk-pills">${o.pil.map(pil).join('')}</div>`;
+}
+// Beranda Guru
+function isiRingkasan(d) {
+  const k = d.kpi, jd = d.jadwal || [], belum = jd.filter(j => !j.sudah), b0 = belum[0];
+  const jurnalHref = b0 ? `#/jurnal?tanggal=${S.today}&kelas=${b0.kelas_id}&mapel=${b0.mapel_id}&jam=${encodeURIComponent(b0.jam_ke)}` : '#/jurnal';
+  const teksJadwal = !d.hari_sekolah ? 'Bukan hari sekolah' : jd.length ? `${jd.length} jadwal hari ini` : 'Tidak ada jadwal';
+  // label kelas (maks. 3 + sisanya); hijau = jurnal kelas itu sudah diisi
+  const chips = jd.slice(0, 3).map(j => `<i class="${j.sudah ? 'ok' : ''}" title="Kelas ${esc(j.kelas)}: jurnal ${j.sudah ? 'sudah' : 'belum'} diisi">${esc(j.kelas)}</i>`).join('') + (jd.length > 3 ? `<i class="lagi">+${jd.length - 3}</i>` : '');
+  const jurnal = !jd.length ? { ikon: 'circle-check', warna: 'hijau', teks: 'Tidak ada jurnal hari ini' }
+    : belum.length ? { ikon: 'book-open', warna: 'amber', teks: `${belum.length} jurnal belum diisi`, href: jurnalHref } : { ikon: 'circle-check', warna: 'hijau', teks: 'Jurnal hari ini lengkap', href: '#/jurnal' };
+  const kkm = k.bawah_kkm ? { ikon: 'triangle-alert', warna: 'merah', teks: `${k.bawah_kkm} siswa di bawah KKM`, href: '#/perkembangan' } : { ikon: 'smile', warna: 'hijau', teks: 'Semua siswa di atas KKM', href: '#/perkembangan' };
+  gambarRingkasan($('#b-ringkas'), {
+    persen: k.kelengkapan, labelCincin: 'nilai lengkap', judulCincin: 'Kelengkapan nilai seluruh kelas Anda',
+    baris: [{ ikon: 'calendar', teks: teksJadwal, ekor: chips ? `<span class="rk-chips">${chips}</span>` : '' }, jurnal, kkm],
+    pil: [jd.length ? Object.assign({}, jurnal, { teks: belum.length ? `${belum.length} jurnal belum diisi` : 'Jurnal lengkap' }) : { ikon: 'calendar', teks: teksJadwal },
+      Object.assign({}, kkm, { teks: k.bawah_kkm ? `${k.bawah_kkm} di bawah KKM` : 'Semua ≥ KKM' })]
+  });
 }
 
 // ---------------------------------------------------------------- BERANDA

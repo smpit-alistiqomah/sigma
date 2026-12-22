@@ -560,7 +560,8 @@ input[type=range] { width: 100%; accent-color: var(--lime); }
 .cal .d.libur { background: #FEF2F2; color: #DC2626; }
 .cal .d.pad { background: transparent; }
 .entry { border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; }
-.entry-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.entry-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; position: relative; padding-right: 84px; }
+.entry-head .entry-aksi { position: absolute; right: -6px; top: 50%; transform: translateY(-50%); }
 .entry p { margin: 4px 0; font-size: 13.5px; color: var(--text-2); }
 .entry p b { color: var(--text); font-weight: 600; }
 
@@ -729,8 +730,16 @@ input[type=range] { width: 100%; accent-color: var(--lime); }
 .jam-waktu { font-size: 12.5px; margin-left: auto; }
 @media (max-width: 640px) { .jam-waktu { margin-left: 0; width: 100%; } .chip.jam { height: 36px; min-width: 40px; } }
 /* Nilai akhir: perbaikan & nilai rapor */
-.inp-perb { width: 84px; height: 36px; text-align: center; font-variant-numeric: tabular-nums; }
+.inp-perb { width: 84px; height: 36px; text-align: center; font-variant-numeric: tabular-nums; padding: 0 6px; }
 .rapor-naik { font-size: 11.5px; color: var(--text-2); margin-top: 2px; white-space: nowrap; }
+.rapor-tetap { font-size: 11.5px; color: var(--danger); margin-top: 2px; white-space: nowrap; }
+/* Tugas perbaikan: tombol TM, status "Tidak mengumpulkan", tenggat kesempatan terakhir */
+.perb-isi { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.perb-tm-btn { height: 34px; padding: 0 10px; font-weight: 700; letter-spacing: .5px; color: var(--danger); }
+.perb-tm { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 270px; }
+.perb-tg { font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
+.perb-aksi { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-top: 2px; }
+.perb-aksi .btn { height: 30px; padding: 0 9px; font-size: 12px; }
 
 /* ===== Beranda: banner "Ringkasan hari ini" + motif geometri Islami ===== */
 .banner.banner-ringkas { align-items: stretch; flex-wrap: nowrap; gap: 28px; isolation: isolate;
@@ -757,6 +766,9 @@ a.rk-row:hover { background: rgba(255,255,255,.07); }
 .rk-t { white-space: nowrap; }
 .rk-i { flex: 0 0 auto; } .rk-i.amber { color: #F6B44A; } .rk-i.merah { color: #FCA5A5; } .rk-i.hijau { color: #86EFAC; } .rk-i.putih { color: rgba(255,255,255,.75); }
 .rk-go { margin-left: auto; opacity: .5; }
+button.rk-row { background: none; border: 0; width: calc(100% + 12px); text-align: left; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+button.rk-row:hover { background: rgba(255,255,255,.07); }
+button.rk-pill { font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .rk-chips { display: inline-flex; gap: 4px; margin-left: auto; flex-wrap: nowrap; }
 .rk-chips i { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(246,180,74,.18); color: #FBD38D; }
 .rk-chips i.ok { background: rgba(34,197,94,.2); color: #A7F3C0; }

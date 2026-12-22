@@ -5,13 +5,37 @@
 var PAGES = window.PAGES || (window.PAGES = {});
 
 // ---------------------------------------------------------------- DASHBOARD KURIKULUM
+// Ringkasan hari ini untuk kurikulum: jurnal seluruh guru, pengajuan, akun yang perlu ditindaklanjuti
+function isiRingkasanKurikulum(d) {
+  const k = d.kpi, sg = d.status_guru || [], terjadwal = sg.filter(g => g.jurnal !== '-'), sudah = terjadwal.filter(g => g.jurnal === 'Sudah').length;
+  const libur = !d.hari_sekolah, belumGuru = terjadwal.find(g => g.jurnal === 'Belum');
+  const jurnal = libur ? { ikon: 'calendar', teks: 'Bukan hari sekolah' }
+    : !terjadwal.length ? { ikon: 'calendar', teks: 'Tidak ada jadwal mengajar' }
+    : { ikon: sudah < terjadwal.length ? 'book-open' : 'circle-check', warna: sudah < terjadwal.length ? 'amber' : 'hijau', teks: `Jurnal guru hari ini ${sudah}/${terjadwal.length}`, aksi: 'jurnal' };
+  const pengajuan = k.pengajuan ? { ikon: 'file-clock', warna: 'amber', teks: `${k.pengajuan} pengajuan menunggu`, href: '#/pengajuan' } : { ikon: 'circle-check', warna: 'hijau', teks: 'Tidak ada pengajuan', href: '#/pengajuan' };
+  const akun = (d.reset || []).length + (d.baru || []).length;
+  const ketiga = akun ? { ikon: 'user-plus', warna: 'merah', teks: `${akun} akun guru perlu ditinjau`, href: '#/guru' }
+    : k.perhatian ? { ikon: 'triangle-alert', warna: 'merah', teks: `${k.perhatian} siswa di bawah KKM` } : { ikon: 'smile', warna: 'hijau', teks: 'Semua siswa di atas KKM' };
+  const el = $('#b-ringkas');
+  gambarRingkasan(el, {
+    persen: k.final_total ? k.final / k.final_total * 100 : 0, labelCincin: 'nilai final', judulCincin: `Nilai akhir yang sudah difinalisasi: ${k.final} dari ${k.final_total} kelas-mapel`,
+    baris: [jurnal, pengajuan, ketiga],
+    pil: [terjadwal.length && !libur ? Object.assign({}, jurnal, { teks: sudah < terjadwal.length ? `Jurnal guru ${sudah}/${terjadwal.length}` : 'Jurnal guru lengkap' }) : jurnal,
+      Object.assign({}, pengajuan, { teks: k.pengajuan ? `${k.pengajuan} pengajuan` : 'Pengajuan nihil' })]
+  });
+  // langsung tampilkan guru pertama yang jurnal hari ini belum lengkap
+  if (el) $$('[data-rk="jurnal"]', el).forEach(b => b.onclick = () => pantauJurnal(belumGuru ? belumGuru.user_id : undefined));
+}
 PAGES.dashboard = {
   title: 'Dashboard Kurikulum',
   async render(v, p, ctx) {
     const ta = S.boot.ta_aktif, st = { ta_id: ta ? ta.ta_id : '', tingkat: '', mapel_id: '' };
     v.innerHTML = `
-      <section class="banner"><div><h1>${sapaanHtml(true).judul}</h1><p>Pantau kelengkapan nilai, jurnal mengajar harian, dan progres akademik ${esc(S.boot.pengaturan.nama_sekolah)} secara real-time.</p>${sapaanHtml(true).semangat}</div>
-        <div class="banner-actions"><a class="btn btn-primary" href="#/siswa?impor=1">${ic('file-up', 'ic-sm')} Impor Siswa</a><button class="btn btn-outline-light" id="d-jurnal">${ic('book-open', 'ic-sm')} Pantau Jurnal</button></div></section>
+      <section class="banner banner-ringkas">
+        <div class="banner-kiri"><h1>${sapaanHtml(true).judul}</h1><p>${hariTanggal(S.today)}${tglHijriah(S.today)} · ${esc(taLabel(ta))}</p>${sapaanHtml(true).semangat}
+          <div class="banner-actions"><a class="btn btn-primary" href="#/siswa?impor=1">${ic('file-up', 'ic-sm')} Impor Siswa</a><button class="btn btn-outline-light" id="d-jurnal">${ic('book-open', 'ic-sm')} Pantau Jurnal</button></div></div>
+        <aside class="ringkas" id="b-ringkas" aria-label="Ringkasan hari ini"><div class="rk-skel"></div><div class="rk-skel"></div><div class="rk-skel"></div></aside>
+      </section>
       <div class="card mb" style="padding:16px 20px"><div class="flex flex-wrap" style="gap:12px"><span class="muted flex">${ic('filter', 'ic-sm')} Filter:</span>
         <select class="select" id="d-ta" style="width:auto;min-width:200px">${opts(S.boot.ta_list, 'ta_id', t => `Tahun Ajaran ${t.tahun_ajaran} (${t.semester})`, st.ta_id)}</select>
         <select class="select" id="d-tk" style="width:auto;min-width:170px"><option value="">Semua Tingkat Kelas</option><option value="7">Kelas 7</option><option value="8">Kelas 8</option><option value="9">Kelas 9</option></select>
@@ -23,7 +47,9 @@ PAGES.dashboard = {
       const r = await api('dash.kurikulum', st);
       if (!ctx.alive()) return;
       $('#d-body').style.opacity = '';
-      if (!r.success) { $('#d-body').innerHTML = errorBox(r.message, muat); return; }
+      if (!r.success) { $('#d-body').innerHTML = errorBox(r.message, muat); const rk = $('#b-ringkas'); if (rk && !rk.querySelector('.rk-panel')) rk.remove(); return; }
+      // ringkasan banner = keadaan hari ini di seluruh sekolah, jadi hanya diisi dari data tanpa filter
+      if (!st.tingkat && !st.mapel_id && st.ta_id === (ta ? ta.ta_id : '')) isiRingkasanKurikulum(r.data);
       this.gambar(r.data, st);
     };
     ['d-ta', 'd-tk', 'd-mp'].forEach(id => $('#' + id).onchange = () => { st.ta_id = $('#d-ta').value; st.tingkat = $('#d-tk').value; st.mapel_id = $('#d-mp').value; muat(); });
@@ -46,13 +72,18 @@ PAGES.dashboard = {
         ${kpi({ alt: 1, label: 'Laporan Terkirim Bulan Ini', value: k.laporan, icon: 'send', chip: 'chip-blue' })}
         ${kpi({ alt: 1, label: 'Rata-rata Kehadiran Sekolah', value: k.kehadiran === null ? '—' : k.kehadiran + '%', icon: 'user-round-check', chip: 'chip-mint', tag: hadirTag, tagClass: hadirTag === 'Perlu Perhatian' ? 'b-warning' : 'b-success' })}
       </div>
-      <div class="card mt"><div class="card-head"><div><h3 class="card-title">Status Guru</h3><p class="card-sub">Pemantauan pengisian jurnal harian dan kelengkapan nilai rapor</p></div><button class="btn btn-outline btn-sm" id="d-xl">${ic('download', 'ic-sm')} Unduh Rekap</button></div>
-        ${d.status_guru.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Nama Guru</th><th>Mata Pelajaran</th><th>Jurnal Hari Ini</th><th style="min-width:200px">Kelengkapan Nilai</th><th>Status Final</th><th class="n">Aksi</th></tr></thead><tbody>
+      <div class="card mt"><div class="card-head"><div><h3 class="card-title">Status Guru</h3><p class="card-sub">Pemantauan jurnal harian, kelengkapan nilai rapor, dan laporan orang tua bulan ini</p></div><button class="btn btn-outline btn-sm" id="d-xl">${ic('download', 'ic-sm')} Unduh Rekap</button></div>
+        ${d.status_guru.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Nama Guru</th><th>Mata Pelajaran</th><th>Jurnal Hari Ini</th><th style="min-width:200px">Kelengkapan Nilai</th><th>Status Final</th><th style="min-width:170px" title="Siswa yang sudah menerima laporan perkembangan lewat WhatsApp bulan ini, dari seluruh siswa yang diajar">Laporan Ortu ${esc(d.bulan_label || '')}</th><th class="n">Aksi</th></tr></thead><tbody>
         ${d.status_guru.map(g => `<tr><td><div class="person">${avatar(g.nama, 'sm')}<b>${esc(g.nama)}</b></div></td><td class="muted" style="font-size:13px;max-width:320px">${esc(g.mapel)}</td><td>${g.jurnal === '-' ? '<span class="muted">Tidak ada jadwal</span>' : badge(g.jurnal)}</td>
           <td><div class="bar-row"><div class="bar ${g.kelengkapan >= 90 ? 'green' : g.kelengkapan >= 60 ? 'amber' : 'red'}"><i style="width:${g.kelengkapan}%"></i></div><b style="font-size:13px;width:38px">${g.kelengkapan}%</b></div></td>
           <td>${badge(g.final === 'Tuntas' ? 'Tuntas' : g.final === 'Proses' ? 'Proses' : 'Belum', g.final === 'Tuntas' ? 'b-success' : g.final === 'Proses' ? 'b-warning' : 'b-gray')} <span class="muted" style="font-size:12px">${g.final_n}/${g.final_total}</span></td>
+          <td>${g.laporan_total ? (() => { const pl = Math.round(g.laporan_n / g.laporan_total * 100); return `<div class="bar-row"><div class="bar ${pl >= 100 ? 'green' : pl >= 50 ? 'amber' : 'red'}"><i style="width:${pl}%"></i></div><b style="font-size:13px;white-space:nowrap">${g.laporan_n}/${g.laporan_total}</b></div>`; })() : '<span class="muted">—</span>'}</td>
           <td class="n"><button class="btn btn-ghost btn-icon sm" data-g="${g.user_id}" aria-label="Aksi">${ic('ellipsis-vertical', 'ic-sm')}</button></td></tr>`).join('')}</tbody></table></div>`
         : empty({ icon: 'users', title: 'Belum ada guru dengan penugasan', text: 'Guru mengisi mapel & kelas saat mendaftar.' })}</div>
+      <div class="card mt"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-rose">${ic('clipboard-x')}</span><div><h3 class="card-title">Tindak Lanjut Tugas Perbaikan</h3><p class="card-sub">Siswa yang ditandai tidak mengumpulkan tugas perbaikan; nilai rapornya tetap nilai asli sampai tugas dikumpulkan</p></div></div></div>
+        ${(d.tindak_lanjut || []).length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Siswa</th><th>Kelas</th><th>Mata Pelajaran</th><th>Guru</th><th class="n">Nilai Akhir</th><th class="n">Batas</th><th>Kesempatan Terakhir</th></tr></thead><tbody>
+          ${d.tindak_lanjut.map(x => { const lewat = x.tenggat && x.tenggat < S.today; return `<tr><td class="b nowrap">${esc(x.nama)}</td><td>${esc(x.kelas)}</td><td>${esc(x.mapel)}</td><td class="muted">${esc(x.guru)}</td><td class="n danger-text b">${fmt(x.nilai_akhir)}</td><td class="n">${x.batas}</td><td>${x.tenggat ? `<span class="${lewat ? 'danger-text b' : ''}">${lewat ? 'Lewat · ' : ''}${tglPendek(x.tenggat)}</span>` : '-'}</td></tr>`; }).join('')}</tbody></table></div>`
+          : empty({ icon: 'circle-check', chip: 'chip-mint', title: 'Tidak ada siswa yang belum mengumpulkan tugas perbaikan' })}</div>
       <div class="grid g-2 mt">
         <div class="card"><div class="card-head"><div><h3 class="card-title">Perbandingan Rata-rata Kelas${st.mapel_id ? ' — ' + esc(namaMapel(st.mapel_id)) : ''}</h3><p class="card-sub">Garis putus-putus menandakan batas KKM (${d.kkm})</p></div></div><div class="chart-box">${d.chart_kelas.length ? '<canvas id="d-ch1"></canvas>' : empty({ icon: 'chart-column', chip: 'chip-gray', title: 'Belum ada data nilai' })}</div></div>
         <div class="card"><div class="card-head"><div><h3 class="card-title">Tren Siswa di Bawah KKM per Bulan</h3><p class="card-sub">${esc(d.ta_label)}</p></div></div><div class="chart-box">${d.tren.length ? '<canvas id="d-ch2"></canvas>' : empty({ icon: 'chart-line', chip: 'chip-gray', title: 'Belum ada data' })}</div></div>
@@ -60,7 +91,7 @@ PAGES.dashboard = {
     if (d.chart_kelas.length) barKelas($('#d-ch1'), d.chart_kelas.map(c => c.label), d.chart_kelas.map(c => c.rata), d.kkm, { min: 50 });
     if (d.tren.length) lineJumlah($('#d-ch2'), d.tren.map(t => t.label), d.tren.map(t => t.jumlah));
     $$('[data-g]').forEach(b => b.onclick = () => popMenu(b, [{ label: 'Lihat Jurnal Bulan Ini', icon: 'book-open', onClick: () => pantauJurnal(b.dataset.g) }, { label: 'Kelola Akun Guru', icon: 'user-cog', onClick: () => location.hash = '#/guru' }]));
-    $('#d-xl').onclick = () => unduhExcel('Status Guru ' + S.today, { 'Status Guru': [['Nama Guru', 'Mapel & Kelas', 'Jurnal Hari Ini', 'Kelengkapan Nilai (%)', 'Status Final', 'Kelas-Mapel Final']].concat(d.status_guru.map(g => [g.nama, g.mapel, g.jurnal, g.kelengkapan, g.final, `${g.final_n}/${g.final_total}`])) });
+    $('#d-xl').onclick = () => unduhExcel('Status Guru ' + S.today, { 'Status Guru': [['Nama Guru', 'Mapel & Kelas', 'Jurnal Hari Ini', 'Kelengkapan Nilai (%)', 'Status Final', 'Kelas-Mapel Final', 'Laporan Ortu ' + (d.bulan_label || 'Bulan Ini')]].concat(d.status_guru.map(g => [g.nama, g.mapel, g.jurnal, g.kelengkapan, g.final, `${g.final_n}/${g.final_total}`, `${g.laporan_n || 0}/${g.laporan_total || 0}`])) });
   }
 };
 function pantauJurnal(uidAwal) {
@@ -491,12 +522,14 @@ PAGES.pengaturan = {
           <div class="form-grid"><div class="field"><label>Jam Pengingat (WIB)</label><select class="select" data-k="jam_pengingat">${opts(Array.from({ length: 17 }, (_, i) => ({ v: String(i + 5), l: String(i + 5).padStart(2, '0') + '.00' })), 'v', 'l', s.jam_pengingat)}</select><span class="hint">Email dikirim antara pukul tersebut hingga 1 jam sesudahnya bila jurnal belum diisi.</span></div>
             <div class="field"><label>Hari Sekolah Aktif</label><div class="chips" id="pg-hari">${[[1, 'Senin'], [2, 'Selasa'], [3, 'Rabu'], [4, 'Kamis'], [5, 'Jumat'], [6, 'Sabtu'], [7, 'Minggu']].map(([n, l]) => `<button type="button" class="chip ${hari.has(n) ? 'on' : ''}" data-h="${n}">${l}</button>`).join('')}</div></div>
             <div class="field"><label>Jam Pelajaran</label><input class="input" data-k="jam_pelajaran" value="${esc(s.jam_pelajaran)}"><span class="hint">Format: 07:30-08:10,08:10-08:50,… (jam ke-1, ke-2, dst.)</span></div></div></div>
-        <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-rose">${ic('list-x')}</span><div><h3 class="card-title">5. Aturan Remedial</h3><p class="card-sub">Kebijakan nilai setelah remedial dan batas bawah nilai rapor.</p></div></div></div>
+        <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-rose">${ic('list-x')}</span><div><h3 class="card-title">5. Aturan Remedial</h3><p class="card-sub">Kebijakan nilai setelah remedial, batas bawah nilai rapor, dan perhitungan kehadiran.</p></div></div></div>
           <label class="radio-card ${s.aturan_remedial !== 'PENUH' ? 'on' : ''}"><input type="radio" name="rem" value="KKM" ${s.aturan_remedial !== 'PENUH' ? 'checked' : ''}><div><b>Nilai maksimal = KKM</b><small>Nilai siswa setelah remedial dibatasi maksimal sebesar KKM mata pelajaran (misal: 75).</small></div></label>
           <label class="radio-card ${s.aturan_remedial === 'PENUH' ? 'on' : ''}"><input type="radio" name="rem" value="PENUH"><div><b>Nilai penuh sesuai hasil remedial</b><small>Nilai yang dipakai adalah nilai tertinggi antara nilai awal dan nilai remedial.</small></div></label>
           <div class="field" style="margin-top:18px"><label>Batas bawah nilai rapor (nilai akhir semester)</label>
             <div class="form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${['7', '8', '9'].map(t => `<div class="field"><span class="hint" style="margin:0 0 4px">Kelas ${t}</span><input class="input" type="number" min="1" max="100" step="1" inputmode="numeric" data-k="batas_rapor_${t}" value="${esc(s['batas_rapor_' + t] || '')}" placeholder="tanpa batas"></div>`).join('')}</div>
-            <span class="hint">Siswa yang nilai akhirnya di bawah batas wajib mengerjakan tugas perbaikan; setelah nilainya diisi guru, nilai rapornya menjadi batas ini. Kosongkan bila tidak ada batas.</span></div>
+            <span class="hint">Siswa yang nilai akhirnya di bawah batas wajib mengerjakan tugas perbaikan; setelah nilainya diisi guru, nilai rapornya menjadi batas ini. Bila guru menandai "Tidak mengumpulkan" (TM), nilai rapornya tetap nilai akhir. Kosongkan bila tidak ada batas.</span></div>
+          <div class="field" style="margin-top:18px"><label>Persentase kehadiran (komponen nilai Kehadiran)</label><select class="select" data-k="aturan_hadir">${opts([{ v: 'alpa', l: 'Hanya Alpa yang mengurangi — Hadir ÷ (Hadir + Alpa)' }, { v: 'kecuali_sakit', l: 'Sakit tidak mengurangi — Hadir ÷ (Hadir + Izin + Alpa)' }, { v: 'semua', l: 'Sakit, Izin, dan Alpa mengurangi — Hadir ÷ semua pertemuan' }], 'v', 'l', s.aturan_hadir || 'alpa')}</select>
+            <span class="hint">Berlaku untuk nilai yang belum difinalisasi. Nilai yang sudah final tidak berubah.</span></div>
           <div class="card-head sep" style="margin-top:26px"><div class="card-titlebox"><span class="chipic chip-gray">${ic('globe')}</span><div><h3 class="card-title">6. Alamat Aplikasi &amp; Email</h3><p class="card-sub">Dipakai untuk tombol di email pengingat dan notifikasi.</p></div></div></div>
           <div class="form-grid"><div class="field"><label>Alamat aplikasi (GitHub Pages)</label><input class="input" data-k="app_url" value="${esc(s.app_url)}" placeholder="https://namaanda.github.io/sigma-istiqomah/"></div>
             <button class="btn btn-outline" id="pg-tes" style="justify-self:start">${ic('mail', 'ic-sm')} Kirim Email Uji ke ${esc(S.user.email)}</button></div></div>
@@ -519,7 +552,7 @@ PAGES.pengaturan = {
     $('#pg-tes').onclick = async e => { const b = e.currentTarget; setBusy(b, true, 'Mengirim…'); const r = await api('email.tes', {}); setBusy(b, false); toast(IS_DEMO ? 'Mode demo: email tidak benar-benar dikirim.' : r.message, r.success ? 'success' : 'error'); };
     $('#pg-ok').onclick = async e => {
       const b = e.currentTarget; setBusy(b, true, 'Menyimpan…');
-      const data = {}; ['nama_sekolah', 'alamat', 'telepon', 'email_sekolah', 'nama_kepsek', 'nip_kepsek', 'kota_ttd', 'kop_baris1', 'kop_baris2', 'jam_pengingat', 'jam_pelajaran', 'app_url', 'aturan_remedial', 'logo_data', 'batas_rapor_7', 'batas_rapor_8', 'batas_rapor_9', 'hijriah'].forEach(k => data[k] = s[k]);
+      const data = {}; ['nama_sekolah', 'alamat', 'telepon', 'email_sekolah', 'nama_kepsek', 'nip_kepsek', 'kota_ttd', 'kop_baris1', 'kop_baris2', 'jam_pengingat', 'jam_pelajaran', 'app_url', 'aturan_remedial', 'logo_data', 'batas_rapor_7', 'batas_rapor_8', 'batas_rapor_9', 'hijriah', 'aturan_hadir'].forEach(k => data[k] = s[k]);
       data.hari_sekolah = Array.from(hari).sort().join(',');
       const r = await api('pengaturan.simpan', data);
       setBusy(b, false); toast(r.message, r.success ? 'success' : 'error');
