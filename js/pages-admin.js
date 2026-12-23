@@ -73,6 +73,7 @@ PAGES.dashboard = {
         ${kpi({ alt: 1, label: 'Laporan Terkirim Bulan Ini', value: k.laporan, icon: 'send', chip: 'chip-blue' })}
         ${kpi({ alt: 1, label: 'Rata-rata Kehadiran Sekolah', value: k.kehadiran === null ? '—' : k.kehadiran + '%', icon: 'user-round-check', chip: 'chip-mint', tag: hadirTag, tagClass: hadirTag === 'Perlu Perhatian' ? 'b-warning' : 'b-success' })}
       </div>
+      <div class="card mt" id="d-ingat"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-amber">${ic('message-circle')}</span><div><h3 class="card-title">Guru Belum Mengisi Jurnal</h3><p class="card-sub">Memuat jadwal yang belum diisi…</p></div></div></div>${skelBlock(120)}</div>
       <div class="card mt"><div class="card-head"><div><h3 class="card-title">Status Guru</h3><p class="card-sub">Pemantauan jurnal harian, kelengkapan nilai rapor, dan laporan orang tua bulan ini</p></div><button class="btn btn-outline btn-sm" id="d-xl">${ic('download', 'ic-sm')} Unduh Rekap</button></div>
         ${d.status_guru.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Nama Guru</th><th>Mata Pelajaran</th><th>Jurnal Hari Ini</th><th style="min-width:200px">Kelengkapan Nilai</th><th title="Mapel yang bobot nilainya sudah difinalisasi guru">Bobot Nilai</th><th>Status Final</th><th style="min-width:170px" title="Siswa yang sudah menerima laporan perkembangan lewat WhatsApp bulan ini, dari seluruh siswa yang diajar">Laporan Ortu ${esc(d.bulan_label || '')}</th><th class="n">Aksi</th></tr></thead><tbody>
         ${d.status_guru.map(g => `<tr><td><div class="person">${avatar(g.nama, 'sm')}<b>${esc(g.nama)}</b></div></td><td class="muted" style="font-size:13px;max-width:320px">${esc(g.mapel)}</td><td>${g.jurnal === '-' ? '<span class="muted">Tidak ada jadwal</span>' : badge(g.jurnal)}</td>
@@ -93,9 +94,49 @@ PAGES.dashboard = {
     if (d.chart_kelas.length) barKelas($('#d-ch1'), d.chart_kelas.map(c => c.label), d.chart_kelas.map(c => c.rata), d.kkm, { min: 50 });
     if (d.tren.length) lineJumlah($('#d-ch2'), d.tren.map(t => t.label), d.tren.map(t => t.jumlah));
     $$('[data-g]').forEach(b => b.onclick = () => popMenu(b, [{ label: 'Lihat Jurnal Bulan Ini', icon: 'book-open', onClick: () => pantauJurnal(b.dataset.g) }, { label: 'Kelola Akun Guru', icon: 'user-cog', onClick: () => location.hash = '#/guru' }]));
+    pengingatJurnal($('#d-ingat'));
     $('#d-xl').onclick = () => unduhExcel('Status Guru ' + S.today, { 'Status Guru': [['Nama Guru', 'Mapel & Kelas', 'Jurnal Hari Ini', 'Kelengkapan Nilai (%)', 'Bobot Final', 'Status Final', 'Kelas-Mapel Final', 'Laporan Ortu ' + (d.bulan_label || 'Bulan Ini')]].concat(d.status_guru.map(g => [g.nama, g.mapel, g.jurnal, g.kelengkapan, `${g.bobot_n || 0}/${g.bobot_total || 0}`, g.final, `${g.final_n}/${g.final_total}`, `${g.laporan_n || 0}/${g.laporan_total || 0}`])) });
   }
 };
+// Kartu pengingat jurnal lewat WhatsApp: jadwal hari ini yang jamnya sudah selesai + tunggakan bulan ini.
+// "Kirim WA" membuka WhatsApp dengan pesan terisi; kurikulum tinggal menekan Kirim. Catatan "sudah diingatkan"
+// tampil seketika lalu disimpan ke server di latar belakang.
+async function pengingatJurnal(el) {
+  if (!el) return;
+  const r = await api('pengingat.jurnal', {});
+  if (!el.isConnected) return;
+  const kepala = (sub, kanan = '') => `<div class="card-head"><div class="card-titlebox"><span class="chipic chip-amber">${ic('message-circle')}</span><div><h3 class="card-title">Guru Belum Mengisi Jurnal</h3><p class="card-sub">${sub}</p></div></div>${kanan}</div>`;
+  if (!r.success) { el.innerHTML = kepala('Jadwal hari ini yang jamnya sudah selesai dan tunggakan bulan ini') + errorBox(r.message, () => pengingatJurnal(el)); return; }
+  const d = r.data, g = d.guru || [], AWAL = 6;
+  let semua = false;
+  const ingatTeks = x => x ? `${ic('check', 'ic-xs')}<span>Diingatkan ${esc(waktuPendek(x.pada).replace(/^Hari ini/, 'hari ini').replace(/^Kemarin/, 'kemarin'))}${x.oleh ? ' · ' + esc(x.oleh) : ''}</span>` : '';
+  const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const tglRingkas = t => `${esc(String(x0hari(t)))}, ${+t.slice(8, 10)} ${BLN[+t.slice(5, 7) - 1]}`;
+  const x0hari = t => ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][new Date(t + 'T00:00:00').getDay()];
+  const sesiTeks = x => `${x.tanggal === d.hari_ini ? 'Hari ini' : tglRingkas(x.tanggal)} · ${esc(x.kelas)} · ${esc(x.mapel)}${x.jam_ke ? ' · jam ' + esc(x.jam_ke) : ''}`;
+  const baris = x => `<div class="ingat-row" data-u="${x.user_id}">
+      <div class="ingat-guru">${avatar(x.nama, 'sm')}<div><b>${esc(x.nama)}</b><div class="ingat-angka">${x.hari_ini ? badge('Hari ini ' + x.hari_ini, 'b-warning') : ''}${x.tunggakan ? badge('Tunggakan ' + x.tunggakan, 'b-gray') : ''}</div></div></div>
+      <div class="ingat-sesi">${x.sesi.slice(0, 2).map(y => `<span>${sesiTeks(y)}</span>`).join('')}${x.sesi.length > 2 ? `<details><summary>+${x.sesi.length - 2} jadwal lainnya</summary>${x.sesi.slice(2).map(y => `<span>${sesiTeks(y)}</span>`).join('')}</details>` : ''}</div>
+      <div class="ingat-aksi"><small class="ingat-status">${ingatTeks(x.diingatkan)}</small>${x.wa ? `<button class="btn btn-wa btn-sm" data-ingat-wa>${ic('message-circle', 'ic-sm')} Kirim WA</button>` : `<a class="btn btn-outline btn-sm" href="#/guru" title="Lengkapi nomor WhatsApp guru di Kelola Guru">${ic('phone-off', 'ic-sm')} No. WA kosong</a>`}</div>
+    </div>`;
+  const gambar = () => {
+    const tampil = semua ? g : g.slice(0, AWAL);
+    el.innerHTML = kepala(g.length ? `Jadwal hari ini yang jamnya sudah selesai dan tunggakan ${esc(d.bulan_label)}. Tekan <b>Kirim WA</b>: pesan sudah terisi, tinggal tekan Kirim di WhatsApp.` : `Hari ini (sampai pukul ${esc(d.jam)}) dan ${esc(d.bulan_label)}`,
+      g.length ? `<span class="badge b-warning">${g.length} guru · ${d.total} jadwal</span>` : '') +
+      (g.length ? `<div class="ingat-list">${tampil.map(baris).join('')}</div>${g.length > AWAL ? `<button class="btn btn-ghost btn-sm mt" id="ingat-semua">${semua ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${g.length} guru)`}</button>` : ''}`
+        : empty({ icon: 'circle-check', chip: 'chip-mint', title: 'Semua jurnal sesuai jadwal sudah terisi', text: 'Tidak ada guru yang perlu diingatkan saat ini.' }));
+    const sm = $('#ingat-semua', el); if (sm) sm.onclick = () => { semua = !semua; gambar(); };
+    $$('[data-ingat-wa]', el).forEach(b => b.onclick = () => {
+      const x = g.find(y => y.user_id === b.closest('[data-u]').dataset.u); if (!x) return;
+      bukaTab(linkWa(x.wa, x.pesan));
+      // tampil seketika; dicatat ke server di latar belakang
+      x.diingatkan = { pada: S.today + ' ' + new Date().toTimeString().slice(0, 5), oleh: S.user.nama };
+      const st = $('.ingat-status', b.closest('[data-u]')); if (st) st.innerHTML = ingatTeks(x.diingatkan);
+      api('pengingat.catat', { user_id: x.user_id, jumlah: x.jumlah }).then(h => { if (!h.success) toast('Catatan pengingat belum tersimpan: ' + h.message, 'warning'); });
+    });
+  };
+  gambar();
+}
 function pantauJurnal(uidAwal) {
   const guru = (S.boot.users || []).filter(u => u.status === 'Aktif' && (S.boot.penugasan || []).some(p => p.user_id === u.user_id)).sort((a, b) => a.nama.localeCompare(b.nama));
   const st = { uid: uidAwal || (guru[0] || {}).user_id, bulan: S.today.slice(0, 7) };
@@ -497,6 +538,35 @@ PAGES.log = {
 };
 
 // ---------------------------------------------------------------- PENGATURAN SEKOLAH
+// ---------------------------------------------------------------- KOP SURAT (pratinjau)
+// Salinan kopHtml_ di server (src/core-3-laporan.js) agar pratinjau = hasil cetak. Diuji kesamaannya di test/test-kop.js.
+/*KOP-AWAL*/
+function kopCetakHtml(s) {
+  const e = t => String(t === null || t === undefined ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const st = v => v === null || v === undefined ? '' : String(v).trim();
+  const besar = 'font-size:16pt;font-weight:bold;line-height:1.32', kecil = 'font-size:10pt;font-weight:bold;line-height:1.32';
+  const teks = [];
+  if (st(s.kop_baris1)) teks.push('<div style="' + besar + '">' + e(st(s.kop_baris1).toUpperCase()) + '</div>');
+  teks.push('<div style="' + besar + '">' + e(st(s.nama_sekolah).toUpperCase()) + '</div>');
+  [s.kop_baris2, s.kop_baris3].forEach(b => { if (st(b)) teks.push('<div style="' + kecil + '">' + e(st(b)) + '</div>'); });
+  if (st(s.alamat)) teks.push('<div style="' + kecil + '">' + st(s.alamat).split(/\r?\n/).map(e).join('<br>') + '</div>');
+  const logo = s.logo_data ? '<img src="' + s.logo_data + '" alt="" style="width:118px;height:118px;object-fit:contain;display:block">' : '';
+  return '<table class="kop" style="width:100%;border-collapse:collapse;font-family:' + "'Times New Roman',Times,'Liberation Serif',serif" + ';color:#000"><tr>' +
+    '<td style="width:124px;padding:0;border:none;vertical-align:middle">' + logo + '</td>' +
+    '<td style="padding:0 4px;border:none;vertical-align:middle;text-align:center">' + teks.join('') + '</td>' +
+    '<td style="width:60px;padding:0;border:none"></td></tr></table>' +
+    '<div style="border-top:3.5px solid #000;border-bottom:1px solid #000;height:1.5px;margin:7px 0 6px"></div>';
+}
+/*KOP-AKHIR*/
+// Lebar isi halaman A4 cetak (210 mm − 2 × 13 mm) dalam piksel layar; pratinjau diperkecil sesuai lebar kotak
+const LEBAR_KERTAS_PX = 695;
+function skalakanKop(box) {
+  const isi = box && box.firstElementChild; if (!isi) return;
+  const k = Math.min(1, box.clientWidth / LEBAR_KERTAS_PX);
+  isi.style.transform = `scale(${k})`;
+  box.style.height = Math.ceil(isi.offsetHeight * k) + 'px';
+}
+
 PAGES.pengaturan = {
   title: 'Pengaturan Sekolah',
   async render(v, p, ctx) {
@@ -508,7 +578,7 @@ PAGES.pengaturan = {
       <div class="grid g-main" style="align-items:start">
         <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-lime">${ic('school')}</span><div><h3 class="card-title">1. Identitas Sekolah</h3><p class="card-sub">Informasi dasar sekolah yang tampil pada sistem dan dokumen resmi.</p></div></div></div>
           <div class="form-grid fg-2"><div class="field span-all"><label>Nama Sekolah</label><input class="input" data-k="nama_sekolah" value="${esc(s.nama_sekolah)}"></div>
-            <div class="field span-all"><label>Alamat Lengkap</label><textarea class="textarea" data-k="alamat" style="min-height:76px">${esc(s.alamat)}</textarea></div>
+            <div class="field span-all"><label>Alamat Lengkap</label><textarea class="textarea" data-k="alamat" style="min-height:76px">${esc(s.alamat)}</textarea><span class="hint">Tekan Enter untuk memecah alamat menjadi dua baris di kop surat.</span></div>
             <div class="field"><label>Telepon Sekolah</label><input class="input" data-k="telepon" value="${esc(s.telepon)}"></div><div class="field"><label>Email Sekolah</label><input class="input" data-k="email_sekolah" value="${esc(s.email_sekolah)}"></div>
             <div class="field span-all"><label>Tanggal Hijriah di Beranda</label><select class="select" data-k="hijriah">${opts([{ v: '0', l: 'Tampilkan (perhitungan otomatis)' }, { v: 'mundur', l: 'Tampilkan, mundur 1 hari' }, { v: 'maju', l: 'Tampilkan, maju 1 hari' }, { v: 'off', l: 'Sembunyikan' }], 'v', 'l', s.hijriah || '0')}</select><span class="hint">Hari ini terbaca: <b id="pg-hijri">${esc(tglHijriah(S.today).replace(' · ', '') || '—')}</b>. Bila berbeda satu hari dari penetapan Kemenag, pilih mundur/maju 1 hari.</span></div></div></div>
         <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-blue">${ic('contact')}</span><div><h3 class="card-title">3. Kepala Sekolah</h3><p class="card-sub">Data pimpinan untuk pengesahan dokumen A4.</p></div></div></div>
@@ -518,7 +588,9 @@ PAGES.pengaturan = {
       </div>
       <div class="card mt"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-mint">${ic('file-text')}</span><div><h3 class="card-title">2. Kop &amp; Logo</h3><p class="card-sub">Unggah logo resmi dan atur teks kop surat dengan pratinjau langsung.</p></div></div></div>
         <div class="grid g-2" style="gap:28px"><div class="form-grid"><div class="field"><label>Logo Sekolah</label><label class="drop" id="pg-drop"><input type="file" accept="image/png,image/jpeg,image/webp" hidden id="pg-file"><div id="pg-logo"></div><b>Klik untuk unggah logo</b><small>PNG atau JPG (rasio 1:1 disarankan). Gambar diperkecil otomatis.</small></label>${s.logo_data ? '<button class="link-danger" id="pg-hapus-logo" style="justify-self:start">Hapus logo</button>' : ''}</div>
-          <div class="field"><label>Baris 1 (Nama Yayasan / Instansi)</label><input class="input" data-k="kop_baris1" value="${esc(s.kop_baris1)}"></div><div class="field"><label>Baris 2 (Status / Akreditasi)</label><input class="input" data-k="kop_baris2" value="${esc(s.kop_baris2)}"></div></div>
+          <div class="field"><label>Nama Yayasan (di atas nama sekolah)</label><input class="input" data-k="kop_baris1" value="${esc(s.kop_baris1)}" placeholder="YAYASAN MASJID AL-ISTIQOMAH"></div>
+          <div class="field"><label>Baris keterangan 1</label><input class="input" data-k="kop_baris2" value="${esc(s.kop_baris2)}" placeholder="Izin Operasional Nomor : …"></div>
+          <div class="field"><label>Baris keterangan 2</label><input class="input" data-k="kop_baris3" value="${esc(s.kop_baris3 || '')}" placeholder="Nomor Pokok Sekolah Nasional (NPSN): …"><span class="hint">Nama sekolah dan alamat diambil dari bagian 1. Kosongkan baris yang tidak dipakai.</span></div></div>
           <div><div class="flex between" style="margin-bottom:8px"><span class="lbl">Pratinjau Langsung Kop Surat</span><span class="badge b-lime"><span class="dot green"></span> Live Preview</span></div><div class="kop-preview" id="pg-kop"></div></div></div></div>
       <div class="grid g-2 mt" style="align-items:start">
         <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-amber">${ic('clock')}</span><div><h3 class="card-title">4. Pengingat Jurnal</h3><p class="card-sub">Jadwal email otomatis untuk guru yang belum mengisi jurnal.</p></div></div></div>
@@ -543,8 +615,12 @@ PAGES.pengaturan = {
     const tanda = () => { ubah = true; $('#pg-stat').textContent = 'Ada perubahan yang belum disimpan.'; };
     const kop = () => {
       $('#pg-logo').innerHTML = s.logo_data ? `<img src="${s.logo_data}" alt="Logo">` : `<span class="chipic chip-lime" style="margin:0 auto 10px;border-radius:50%">${ic('image-up')}</span>`;
-      $('#pg-kop').innerHTML = `<div class="kp">${s.logo_data ? `<img src="${s.logo_data}" alt="">` : '<span style="width:60px"></span>'}<div class="kp-text">${s.kop_baris1 ? `<small>${esc(s.kop_baris1)}</small>` : ''}<b>${esc(s.nama_sekolah)}</b>${s.kop_baris2 ? `<small style="color:#22301A">${esc(s.kop_baris2)}</small>` : ''}<small>${esc(s.alamat)}${s.telepon ? ' • Telp. ' + esc(s.telepon) : ''}</small></div><span style="width:60px"></span></div><hr><div class="skel" style="height:8px;width:30%;margin:10px 0;animation:none"></div><div class="skel" style="height:8px;margin:8px 0;animation:none"></div><div class="skel" style="height:8px;width:82%;animation:none"></div>`;
+      $('#pg-kop').innerHTML = `<div class="kop-skala"><div class="kop-kertas">${kopCetakHtml(s)}</div></div><div class="skel" style="height:8px;width:30%;margin:10px 0;animation:none"></div><div class="skel" style="height:8px;margin:8px 0;animation:none"></div><div class="skel" style="height:8px;width:82%;animation:none"></div>`;
+      skalakanKop($('#pg-kop .kop-skala'));
+      const img = $('#pg-kop img'); if (img && !img.complete) img.onload = () => skalakanKop($('#pg-kop .kop-skala'));
     };
+    // kotak pratinjau ikut menyesuaikan saat lebar layar berubah
+    if (window.ResizeObserver) { const ro = new ResizeObserver(() => { const b = $('#pg-kop .kop-skala'); if (b) skalakanKop(b); else ro.disconnect(); }); ro.observe($('#pg-kop')); }
     $$('[data-k]').forEach(i => i.addEventListener('input', () => { s[i.dataset.k] = i.value; tanda(); kop(); }));
     const hj = $('[data-k="hijriah"]'); if (hj) hj.addEventListener('change', () => { $('#pg-hijri').textContent = tglHijriah(S.today, hj.value).replace(' · ', '') || '—'; });
     $$('#pg-hari .chip').forEach(c => c.onclick = () => { const n = +c.dataset.h; hari.has(n) ? hari.delete(n) : hari.add(n); c.classList.toggle('on', hari.has(n)); tanda(); });
@@ -555,7 +631,7 @@ PAGES.pengaturan = {
     $('#pg-tes').onclick = async e => { const b = e.currentTarget; setBusy(b, true, 'Mengirim…'); const r = await api('email.tes', {}); setBusy(b, false); toast(IS_DEMO ? 'Mode demo: email tidak benar-benar dikirim.' : r.message, r.success ? 'success' : 'error'); };
     $('#pg-ok').onclick = async e => {
       const b = e.currentTarget; setBusy(b, true, 'Menyimpan…');
-      const data = {}; ['nama_sekolah', 'alamat', 'telepon', 'email_sekolah', 'nama_kepsek', 'nip_kepsek', 'kota_ttd', 'kop_baris1', 'kop_baris2', 'jam_pengingat', 'jam_pelajaran', 'app_url', 'aturan_remedial', 'logo_data', 'batas_rapor_7', 'batas_rapor_8', 'batas_rapor_9', 'hijriah', 'aturan_hadir'].forEach(k => data[k] = s[k]);
+      const data = {}; ['nama_sekolah', 'alamat', 'telepon', 'email_sekolah', 'nama_kepsek', 'nip_kepsek', 'kota_ttd', 'kop_baris1', 'kop_baris2', 'kop_baris3', 'jam_pengingat', 'jam_pelajaran', 'app_url', 'aturan_remedial', 'logo_data', 'batas_rapor_7', 'batas_rapor_8', 'batas_rapor_9', 'hijriah', 'aturan_hadir'].forEach(k => data[k] = s[k]);
       data.hari_sekolah = Array.from(hari).sort().join(',');
       const r = await api('pengaturan.simpan', data);
       setBusy(b, false); toast(r.message, r.success ? 'success' : 'error');

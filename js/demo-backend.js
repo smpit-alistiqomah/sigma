@@ -1,12 +1,14 @@
 /* SIGMA ISTIQOMAH — backend MODE DEMO (logika sama dengan Kode.gs, data di browser). Tidak dipakai bila GAS_URL sudah diisi. */
 (function(){
 'use strict';
+// Logo sekolah untuk mode demo (JPG 220 px)
+var LOGO_DEMO = 'data:image/jpeg;base64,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';
 // =====================================================================
 //  ADAPTOR MODE DEMO — menjalankan inti logika yang SAMA dengan server,
 //  memakai data contoh di memori browser (disimpan di localStorage).
 //  Aktif hanya bila GAS_URL di js/config.js belum diisi.
 // =====================================================================
-var DEMO_KEY = 'sigma_demo_db_v2';
+var DEMO_KEY = 'sigma_demo_db_v3';   // naik versi bila data contoh berubah (kop asli, pengingat WA)
 
 // SHA-256 sinkron (untuk demo saja)
 function sha256_(ascii) {
@@ -123,8 +125,11 @@ function seedDemo_() {
   ta = taAktif_();
   var taLama = ins_('TahunAjaran', [{ ta_id: id_('TA'), tahun_ajaran: (Number(ta.tahun_ajaran.slice(0, 4)) - 1) + '/' + ta.tahun_ajaran.slice(0, 4), semester: 'Genap', tgl_mulai: tambahHari_(mulai, -190), tgl_selesai: tambahHari_(mulai, -25), status: 'Arsip' }])[0];
   var set = function (k, v) { upd_('Pengaturan', 'kunci', k, { nilai: v }); };
-  set('nama_sekolah', 'SMP Islam Istiqomah'); set('alamat', 'Jl. Pendidikan Raya No. 45, Kec. Sukajadi, Kota Bandung, Jawa Barat 40161');
-  set('telepon', '(022) 2034-5678'); set('email_sekolah', 'admin@smpislamistiqomah.sch.id'); set('kop_baris2', 'TERAKREDITASI A • NPSN: 20219876');
+  // identitas & kop asli sekolah (contoh demo)
+  set('nama_sekolah', 'SMPIT Al Istiqomah Global School'); set('alamat', 'Dusun Karanganyar RT 34 RW 10 Desa Duren, Kecamatan Klari,\nKabupaten Karawang');
+  set('telepon', '(0267) 000-000'); set('email_sekolah', 'admin@smpit-igs.sch.id'); set('kota_ttd', 'Karawang');
+  set('kop_baris1', 'YAYASAN MASJID AL-ISTIQOMAH'); set('kop_baris2', 'Izin Operasional Nomor : 503/2808/11/IPSS/VII/DPMPTSP/2020');
+  set('kop_baris3', 'Nomor Pokok Sekolah Nasional (NPSN): 70003629'); set('logo_data', LOGO_DEMO);
   set('nama_kepsek', 'Drs. H. Ahmad Fauzi, M.Pd.'); set('nip_kepsek', '19680514 199403 1 007'); set('hari_sekolah', '1,2,3,4,5,6');
 
   var kelas = all_('Kelas').slice().sort(urutKelas_), mapelAll = all_('Mapel');
@@ -272,6 +277,20 @@ function seedDemo_() {
   }));
   finals.slice(3, 5).forEach(function (f) { upd_('StatusFinal', 'final_id', f.final_id, { status: 'Dibuka' }); });
 
+  // ---------- Agenda Kelas contoh: jadwal 7A penuh satu minggu (semua mapel) ----------
+  var k7a = kelas[0], intiAgenda = ['Pendidikan Agama Islam', 'PPKn', 'Bahasa Indonesia', 'IPA', 'IPS', 'Bahasa Inggris', 'Informatika'];
+  del_('Jadwal', function (j) { return j.kelas_id === k7a.kelas_id && j.user_id !== siti; });
+  var terpakai7a = {}; all_('Jadwal').forEach(function (j) { if (j.kelas_id === k7a.kelas_id) terpakai7a[j.hari + '|' + j.jam_ke] = 1; });
+  var urutMapel7a = [0, 2, 3, 5, 1, 4, 6, 2, 0, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6, 0], ki = 0, jdw7a = [];
+  [1, 2, 3, 4, 5, 6].forEach(function (h) {
+    ['1-2', '3-4', '5-6', '7-8'].forEach(function (jm) {
+      if (terpakai7a[h + '|' + jm] || ki >= urutMapel7a.length || (h === 6 && jm === '7-8')) return;
+      var mp = M(intiAgenda[urutMapel7a[ki++]]);
+      jdw7a.push({ jadwal_id: id_('JDW'), user_id: pengampu_(k7a.kelas_id, mp.mapel_id, ta.ta_id), hari: h, jam_ke: jm, kelas_id: k7a.kelas_id, mapel_id: mp.mapel_id, ta_id: ta.ta_id });
+    });
+  });
+  ins_('Jadwal', jdw7a);
+
   // Jurnal Bu Siti (beberapa hari sengaja dikosongkan)
   var jurnal = [];
   for (var dd = 45; dd >= 1; dd--) {
@@ -285,15 +304,42 @@ function seedDemo_() {
     });
   }
   users.filter(function (u) { return u.user_id !== siti && u.status === 'Aktif'; }).forEach(function (u, ui) {
-    for (var d2 = 12; d2 >= 0; d2--) {
+    for (var d2 = 40; d2 >= 0; d2--) {
       var t2 = tambahHari_(today, -d2);
       if (!hariSekolah_(t2) || (d2 === 0 && ui % 3 === 0) || R() < 0.08) continue;
       jadwalHari_(u.user_id, t2, ta.ta_id).forEach(function (j) {
+        if (j.kelas_id === k7a.kelas_id) return;   // 7A diisi lengkap di bawah (contoh Agenda Kelas)
         jurnal.push({ jurnal_id: id_('JRN'), grup_id: id_('GRP'), tanggal: t2, user_id: u.user_id, kelas_id: j.kelas_id, mapel_id: j.mapel_id, jam_ke: j.jam_ke, materi: 'Materi ' + namaMapel_(j.mapel_id), tujuan: 'Memahami materi pembelajaran.', kegiatan: 'Pendahuluan, kegiatan inti, penutup.', metode: 'Diskusi', tidak_hadir: '-', kendala: '', tindak_lanjut: '', ta_id: ta.ta_id, dibuat_pada: t2 + ' 14:00' });
       });
     }
   });
+  // Jurnal 7A semua guru selain Bu Siti, 45 hari terakhir (sesekali terlewat → tampil "Belum diisi" di agenda)
+  var sw7aAg = siswaKelas_(k7a.kelas_id), metodeAg = ['Diskusi kelompok', 'Ceramah interaktif', 'Praktik', 'Tanya jawab', 'Presentasi'];
+  for (var da = 45; da >= 0; da--) {
+    var ta7 = tambahHari_(today, -da);
+    if (!hariSekolah_(ta7) || ta7 < ta.tgl_mulai) continue;
+    jdw7a.filter(function (j) { return String(j.hari) === String(weekday_(ta7)); }).forEach(function (j, ji) {
+      if (R() < 0.06 || (da === 0 && ji > 0)) return;
+      var mats = materi.filter(function (m) { return m.mapel_id === j.mapel_id && String(m.tingkat) === '7'; });
+      var mt = mats.length ? mats[Math.min(Math.floor((45 - da) / 9), mats.length - 1)].nama_materi : 'Materi ' + namaMapel_(j.mapel_id);
+      var th = '';
+      if (R() < 0.22) { var sx = sw7aAg[Math.floor(R() * sw7aAg.length)]; th = sx.nama + ' (' + ['S', 'I', 'A', 'S'][Math.floor(R() * 4)] + ')'; }
+      jurnal.push({ jurnal_id: id_('JRN'), grup_id: id_('GRP'), tanggal: ta7, user_id: j.user_id, kelas_id: j.kelas_id, mapel_id: j.mapel_id, jam_ke: j.jam_ke, materi: mt,
+        tujuan: 'Peserta didik memahami ' + mt.toLowerCase() + '.', kegiatan: 'Pendahuluan, kegiatan inti, penutup.', metode: metodeAg[Math.floor(R() * metodeAg.length)], tidak_hadir: th || '-', kendala: '', tindak_lanjut: '', ta_id: ta.ta_id, dibuat_pada: ta7 + ' ' + (10 + ji) + ':15' });
+    });
+  }
   ins_('Jurnal', jurnal);
+  // Tanda tangan contoh (goresan acak); dua guru sengaja belum membuat tanda tangan
+  var ttdDemo = [];
+  uniq_(jdw7a.map(function (j) { return j.user_id; }).concat([siti])).forEach(function (uid, ui) {
+    if (ui === 2 || ui === 5) return;
+    var x = 14, y = 44, pth = 'M' + x + ' ' + y;
+    for (var g = 0; g < 7; g++) { var nx = x + 18 + R() * 16, c1 = (y - 30 - R() * 14).toFixed(1), c2 = (y + 10 + R() * 12).toFixed(1); pth += ' C' + (x + 6).toFixed(1) + ' ' + c1 + ' ' + (nx - 4).toFixed(1) + ' ' + c2 + ' ' + nx.toFixed(1) + ' ' + (y - 4 + R() * 8).toFixed(1); x = nx; }
+    pth += ' M' + (12 + R() * 10).toFixed(1) + ' ' + (58 + R() * 4).toFixed(1) + ' Q' + (x / 2).toFixed(1) + ' ' + (50 + R() * 6).toFixed(1) + ' ' + (x + 6).toFixed(1) + ' ' + (54 + R() * 4).toFixed(1);
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + Math.ceil(x + 16) + ' 70"><path d="' + pth + '" fill="none" stroke="#1d2a55" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    ttdDemo.push({ user_id: uid, gambar: 'data:image/svg+xml;utf8,' + encodeURIComponent(svg), diubah_pada: today + ' 07:00' });
+  });
+  ins_('TandaTangan', ttdDemo);
 
   // Riwayat laporan contoh (7A)
   var lap = [];
@@ -373,7 +419,11 @@ var SCHEMA = {
   RiwayatLaporan: ['laporan_id', 'siswa_id', 'user_id', 'mapel_id', 'ta_id', 'file_id', 'url', 'dibuat_pada', 'dikirim_wa_pada'],
   LogAktivitas: ['log_id', 'waktu', 'user_id', 'nama_user', 'kategori', 'aksi', 'data', 'nilai_lama', 'nilai_baru'],
   // Riwayat anggota kelas per semester (dicatat saat semester berganti / kenaikan kelas) agar arsip tetap menampilkan siswa yang benar
-  AnggotaKelas: ['anggota_id', 'ta_id', 'siswa_id', 'kelas_id']
+  AnggotaKelas: ['anggota_id', 'ta_id', 'siswa_id', 'kelas_id'],
+  // Tanda tangan guru (gambar PNG kecil) untuk Agenda Kelas — dibuat sekali di Profil Saya
+  TandaTangan: ['user_id', 'gambar', 'diubah_pada'],
+  // Catatan kapan kurikulum mengingatkan guru lewat WhatsApp soal jurnal yang belum diisi
+  PengingatJurnal: ['pengingat_id', 'user_id', 'jumlah_sesi', 'dikirim_oleh', 'dikirim_pada']
 };
 
 // Pengaturan bawaan (Kelas C — aman ditampilkan)
@@ -384,6 +434,7 @@ var PENGATURAN_DEFAULT = {
   email_sekolah: '',
   kop_baris1: 'YAYASAN PENDIDIKAN ISLAM ISTIQOMAH',
   kop_baris2: '',
+  kop_baris3: '',                     // baris keterangan kedua di kop (mis. NPSN)
   kota_ttd: 'Bandung',
   nama_kepsek: '',
   nip_kepsek: '',
@@ -1613,13 +1664,16 @@ function apiLaporanBuat_(ctx, d) {
   var ta = resolveTa_(d); assertTaAktif_(ta);
   bolehLaporan_(ctx, d.kelas_id, d.mapel_id, ta);
   var catatan = str_(d.catatan).slice(0, 1500);
-  var lama = all_('CatatanGuru').filter(function (x) { return x.siswa_id === d.siswa_id && x.mapel_id === d.mapel_id && x.ta_id === ta.ta_id; })[0];
-  if (lama) upd_('CatatanGuru', 'catatan_id', lama.catatan_id, { isi: catatan, tanggal: today_(), user_id: ctx.user.user_id });
-  else if (catatan) ins_('CatatanGuru', [{ catatan_id: id_('CTT'), siswa_id: d.siswa_id, user_id: ctx.user.user_id, mapel_id: d.mapel_id, ta_id: ta.ta_id, tanggal: today_(), isi: catatan }]);
+  var semua = all_('CatatanGuru').filter(function (x) { return x.siswa_id === d.siswa_id && x.mapel_id === d.mapel_id && x.ta_id === ta.ta_id; }), lama = semua[0];
+  // PDF dibuat lebih dulu (pekerjaan paling berat) sebelum menulis apa pun → server tidak terkunci selama PDF dibuat.
+  // Catatan di PDF sama dengan isi catatan setelah disimpan di bawah.
   var x = dataLaporan_(ta, d.kelas_id, d.mapel_id, d.siswa_id);
+  x.catatan = lama && semua.length > 1 ? semua[semua.length - 1].isi : catatan;
   var html = tplLaporan_(x, { trend: cekGambar_(d.chart_trend), materi: cekGambar_(d.chart_materi) });
   var nama = 'Laporan_' + (x.siswa.nis || x.siswa.siswa_id) + '_' + x.mapel.replace(/[^A-Za-z0-9]+/g, '') + '_' + today_();
   var file = ENV.pdf(html, nama, ['Laporan Siswa', ta.tahun_ajaran.replace('/', '-') + ' ' + ta.semester, x.kelas]);
+  if (lama) upd_('CatatanGuru', 'catatan_id', lama.catatan_id, { isi: catatan, tanggal: today_(), user_id: ctx.user.user_id });
+  else if (catatan) ins_('CatatanGuru', [{ catatan_id: id_('CTT'), siswa_id: d.siswa_id, user_id: ctx.user.user_id, mapel_id: d.mapel_id, ta_id: ta.ta_id, tanggal: today_(), isi: catatan }]);
   var row = ins_('RiwayatLaporan', [{ laporan_id: id_('LPR'), siswa_id: d.siswa_id, user_id: ctx.user.user_id, mapel_id: d.mapel_id, ta_id: ta.ta_id, file_id: file ? file.file_id : '', url: file ? file.url : '', dibuat_pada: nowStr_(), dikirim_wa_pada: '' }])[0];
   log_(ctx, 'Laporan', 'Membuat laporan ' + x.mapel + ' ' + x.kelas, 'Siswa: ' + x.siswa.nama);
   return ok_({ laporan_id: row.laporan_id, url: row.url, wa: waValid_(x.siswa.wa_ortu) ? x.siswa.wa_ortu : '', pesan: pesanWa_(x, row.url), html: file ? '' : html }, 'Laporan PDF berhasil dibuat.');
@@ -1882,15 +1936,24 @@ var CSS_CETAK = '@page{size:A4;margin:14mm 13mm}' +
   '.ttd td{border:none;text-align:center;vertical-align:top;padding:2px}' +
   'img.chart{width:100%;max-width:340px}';
 
+// Kop surat resmi sekolah (mengikuti kop asli): logo di kiri; nama yayasan & nama sekolah besar tebal;
+// baris keterangan (izin operasional, NPSN) dan alamat kecil tebal; garis ganda tebal-tipis. Huruf Times New Roman.
+// Alamat boleh dua baris (Enter di Pengaturan). Telepon & email sengaja tidak dicantumkan, sama seperti kop asli.
+// PENTING: tampilan pratinjau di Pengaturan (web/js/pages-admin.js → kopCetakHtml) harus sama dengan fungsi ini.
+var KOP_HURUF = "'Times New Roman',Times,'Liberation Serif',serif";
 function kopHtml_(s) {
-  var logo = s.logo_data ? '<img src="' + s.logo_data + '" style="width:64px;height:64px;object-fit:contain">' : '';
-  return '<table class="kop"><tr><td style="width:72px">' + logo + '</td><td style="text-align:center">' +
-    (s.kop_baris1 ? '<div style="font-size:10.5px;letter-spacing:.5px;color:#334">' + esc_(s.kop_baris1) + '</div>' : '') +
-    '<div style="font-size:17px;font-weight:bold;letter-spacing:.4px">' + esc_(String(s.nama_sekolah).toUpperCase()) + '</div>' +
-    (s.kop_baris2 ? '<div style="font-size:10px">' + esc_(s.kop_baris2) + '</div>' : '') +
-    '<div style="font-size:9.5px;color:#445">' + esc_(s.alamat) + (s.telepon ? ' • Telp. ' + esc_(s.telepon) : '') + (s.email_sekolah ? ' • ' + esc_(s.email_sekolah) : '') + '</div>' +
-    '</td><td style="width:72px"></td></tr></table>' +
-    '<div style="border-top:2.5px solid #22301A;border-bottom:1px solid #22301A;height:2px;margin:6px 0 4px"></div>';
+  var besar = 'font-size:16pt;font-weight:bold;line-height:1.32', kecil = 'font-size:10pt;font-weight:bold;line-height:1.32';
+  var teks = [];
+  if (str_(s.kop_baris1)) teks.push('<div style="' + besar + '">' + esc_(str_(s.kop_baris1).toUpperCase()) + '</div>');
+  teks.push('<div style="' + besar + '">' + esc_(str_(s.nama_sekolah).toUpperCase()) + '</div>');
+  [s.kop_baris2, s.kop_baris3].forEach(function (b) { if (str_(b)) teks.push('<div style="' + kecil + '">' + esc_(str_(b)) + '</div>'); });
+  if (str_(s.alamat)) teks.push('<div style="' + kecil + '">' + str_(s.alamat).split(/\r?\n/).map(esc_).join('<br>') + '</div>');
+  var logo = s.logo_data ? '<img src="' + s.logo_data + '" alt="" style="width:118px;height:118px;object-fit:contain;display:block">' : '';
+  return '<table class="kop" style="width:100%;border-collapse:collapse;font-family:' + KOP_HURUF + ';color:#000"><tr>' +
+    '<td style="width:124px;padding:0;border:none;vertical-align:middle">' + logo + '</td>' +
+    '<td style="padding:0 4px;border:none;vertical-align:middle;text-align:center">' + teks.join('') + '</td>' +
+    '<td style="width:60px;padding:0;border:none"></td></tr></table>' +
+    '<div style="border-top:3.5px solid #000;border-bottom:1px solid #000;height:1.5px;margin:7px 0 6px"></div>';
 }
 function ttdHtml_(s, kananJudul, kananNama, kananNip) {
   return '<table class="ttd" style="margin-top:22px"><tr>' +
@@ -2700,6 +2763,215 @@ function handleRequest_(req) {
   try { return r.fn(ctx, req.data || {}); }
   catch (e) { if (e && e.userFacing) return fail_(e.message); throw e; }
 }
+
+// =====================================================================
+//  AGENDA KELAS — buku agenda harian per kelas, disusun otomatis dari Jurnal Mengajar.
+//  Guru tidak mengisi apa pun selain jurnal. Jam di jadwal yang jurnalnya belum diisi ditandai "Belum diisi".
+//  Tanda tangan guru digambar sekali di Profil Saya dan dipakai otomatis di agenda.
+// =====================================================================
+var TTD_MAKS = 45000;   // panjang data gambar (batas satu sel Google Sheets 50.000 karakter)
+
+function taPadaTgl_(tgl) { return all_('TahunAjaran').filter(function (t) { return t.tgl_mulai <= tgl && tgl <= t.tgl_selesai; })[0] || null; }
+function jamBentrok_(a, b) { var x = daftarJam_(a); return daftarJam_(b).some(function (j) { return x.indexOf(j) >= 0; }); }
+function jamAwal_(j) { return daftarJam_(j)[0] || 99; }
+function bulanValid_(b) { return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(b || '')) ? String(b) : today_().slice(0, 7); }
+function jumlahHariBulan_(b) { var p = b.split('-'); return new Date(Number(p[0]), Number(p[1]), 0).getDate(); }
+
+// Guru boleh MELIHAT agenda kelas yang ia ajar; wali kelas dan kurikulum boleh mencetak.
+function bolehAgenda_(ctx, kelas_id) {
+  var u = ctx.user, k = by_('Kelas', 'kelas_id', kelas_id);
+  if (!k) err_('Kelas tidak ditemukan.');
+  if (isAdmin_(u) || k.wali_user_id === u.user_id) return { k: k, cetak: true };
+  if (!all_('Penugasan').some(function (p) { return p.user_id === u.user_id && p.kelas_id === kelas_id; })) err_('Anda tidak mengajar di kelas ini.');
+  return { k: k, cetak: false };
+}
+
+// Satu bulan agenda: setiap hari sekolah sampai hari ini, berisi jurnal yang terisi + jam jadwal yang belum diisi
+function agendaKelas_(kelas_id, bulan) {
+  var hariIni = today_(), n = jumlahHariBulan_(bulan), hs = String(setting_('hari_sekolah') || '1,2,3,4,5').split(',').map(Number);
+  var perTgl = {};
+  all_('Jurnal').forEach(function (j) { if (j.kelas_id === kelas_id && String(j.tanggal).slice(0, 7) === bulan) (perTgl[j.tanggal] = perTgl[j.tanggal] || []).push(j); });
+  var jadwal = all_('Jadwal').filter(function (j) { return j.kelas_id === kelas_id; });
+  var libur = {}; all_('HariLibur').forEach(function (l) { libur[l.tanggal] = l.keterangan || 'Libur'; });
+  var hari = [];
+  for (var d = 1; d <= n; d++) {
+    var tgl = bulan + '-' + (d < 10 ? '0' : '') + d;
+    if (tgl > hariIni) break;
+    var wd = weekday_(tgl), sekolah = hs.indexOf(wd) >= 0, ta = taPadaTgl_(tgl), isi = perTgl[tgl] || [];
+    if (!isi.length && (!sekolah || !ta)) continue;
+    var baris = isi.map(function (j) {
+      var th = str_(j.tidak_hadir).trim().replace(/^'(?=[=+\-@])/, '');   // tanda kutip pelindung rumus dari spreadsheet
+      return { isi: true, jurnal_id: j.jurnal_id, jam_ke: j.jam_ke, waktu: rentangJam_(j.jam_ke), mapel_id: j.mapel_id, mapel: namaMapel_(j.mapel_id), user_id: j.user_id, guru: namaUser_(j.user_id),
+        materi: str_(j.materi), tidak_hadir: th === '-' ? '' : th };
+    });
+    var belum = 0;
+    if (sekolah && ta && !libur[tgl]) {
+      jadwal.filter(function (j) { return j.ta_id === ta.ta_id && String(j.hari) === String(wd); }).forEach(function (j) {
+        if (isi.some(function (x) { return x.mapel_id === j.mapel_id || jamBentrok_(x.jam_ke, j.jam_ke); })) return;
+        belum++;
+        baris.push({ isi: false, jam_ke: j.jam_ke, waktu: rentangJam_(j.jam_ke), mapel_id: j.mapel_id, mapel: namaMapel_(j.mapel_id), user_id: j.user_id, guru: namaUser_(j.user_id), materi: '', tidak_hadir: '' });
+      });
+    }
+    baris.sort(function (a, b) { return jamAwal_(a.jam_ke) - jamAwal_(b.jam_ke); });
+    hari.push({ tanggal: tgl, hari: HARI[wd % 7], libur: libur[tgl] || '', baris: baris, terisi: isi.length, belum: belum });
+  }
+  return hari;
+}
+function ringkasAgenda_(hari) {
+  return hari.reduce(function (a, h) { a.terisi += h.terisi; a.belum += h.belum; if (!h.libur) a.hari++; return a; }, { terisi: 0, belum: 0, hari: 0 });
+}
+
+function apiAgendaData_(ctx, d) {
+  var b = bolehAgenda_(ctx, d.kelas_id), bulan = bulanValid_(d.bulan), hari = agendaKelas_(b.k.kelas_id, bulan);
+  var guru = {}; hari.forEach(function (h) { h.baris.forEach(function (x) { if (x.isi) guru[x.user_id] = 1; }); });
+  var ttd = {}; all_('TandaTangan').forEach(function (t) { if (guru[t.user_id] && t.gambar) ttd[t.user_id] = t.gambar; });
+  var st = settings_(), wali = by_('Users', 'user_id', b.k.wali_user_id) || {}, ta = taPadaTgl_(bulan + '-15') || taAktif_();
+  return ok_({
+    kelas: { kelas_id: b.k.kelas_id, nama_kelas: b.k.nama_kelas }, bulan: bulan, bulan_label: bulanIndo_(bulan), ta_label: taLabel_(ta),
+    wali: { nama: wali.nama || '', nip: wali.nip || '' }, kepsek: { nama: st.nama_kepsek || '', nip: st.nip_kepsek || '' }, kota: st.kota_ttd || '',
+    hari: hari, ringkas: ringkasAgenda_(hari), ttd: ttd, tanpa_ttd: Object.keys(guru).filter(function (u) { return !ttd[u]; }).map(namaUser_),
+    ttd_wali: (function () { var t = by_('TandaTangan', 'user_id', b.k.wali_user_id); return t && t.gambar ? t.gambar : ''; })(),
+    bisa_cetak: b.cetak, kop: kopHtml_(st), css: CSS_CETAK, tgl_cetak: tglIndo_(today_())
+  });
+}
+// Kurikulum: kelengkapan agenda semua kelas dalam satu bulan
+function apiAgendaRekap_(ctx, d) {
+  var bulan = bulanValid_(d.bulan);
+  var rows = all_('Kelas').slice().sort(urutKelas_).map(function (k) {
+    var r = ringkasAgenda_(agendaKelas_(k.kelas_id, bulan)), total = r.terisi + r.belum;
+    return { kelas_id: k.kelas_id, nama_kelas: k.nama_kelas, wali: k.wali_user_id ? namaUser_(k.wali_user_id) : '-', terisi: r.terisi, belum: r.belum, persen: total ? Math.round(r.terisi / total * 100) : null };
+  });
+  return ok_({ bulan: bulan, bulan_label: bulanIndo_(bulan), rows: rows });
+}
+
+// ---------- Tanda tangan guru (sekali buat, dipakai di semua agenda) ----------
+function apiTtdSaya_(ctx) {
+  var t = by_('TandaTangan', 'user_id', ctx.user.user_id);
+  return ok_({ gambar: t && t.gambar ? t.gambar : '', diubah_pada: t ? t.diubah_pada : '' });
+}
+function apiTtdSimpan_(ctx, d) {
+  var g = str_(d.gambar);
+  if (!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(g)) return fail_('Gambar tanda tangan tidak valid.');
+  if (g.length > TTD_MAKS) return fail_('Gambar tanda tangan terlalu besar. Hapus lalu gambar ulang lebih sederhana.');
+  var uid = ctx.user.user_id, ada = by_('TandaTangan', 'user_id', uid);
+  if (ada) upd_('TandaTangan', 'user_id', uid, { gambar: g, diubah_pada: nowStr_() });
+  else ins_('TandaTangan', [{ user_id: uid, gambar: g, diubah_pada: nowStr_() }]);
+  log_(ctx, 'Profil', ada ? 'Mengganti tanda tangan' : 'Membuat tanda tangan', '');
+  return ok_({ gambar: g }, 'Tanda tangan tersimpan. Akan tampil otomatis di Agenda Kelas.');
+}
+function apiTtdHapus_(ctx) {
+  var uid = ctx.user.user_id;
+  if (!by_('TandaTangan', 'user_id', uid)) return ok_({}, 'Belum ada tanda tangan.');
+  del_('TandaTangan', function (t) { return t.user_id === uid; });
+  log_(ctx, 'Profil', 'Menghapus tanda tangan', '');
+  return ok_({}, 'Tanda tangan dihapus.');
+}
+
+ROUTES['agenda.data'] = { fn: apiAgendaData_ };
+ROUTES['agenda.rekap'] = { roles: ADM, fn: apiAgendaRekap_ };
+ROUTES['ttd.saya'] = { fn: apiTtdSaya_ };
+ROUTES['ttd.simpan'] = { w: 1, fn: apiTtdSimpan_ };
+ROUTES['ttd.hapus'] = { w: 1, fn: apiTtdHapus_ };
+BATCH_BOLEH['agenda.data'] = 1;
+BATCH_BOLEH['agenda.rekap'] = 1;
+BATCH_BOLEH['ttd.saya'] = 1;
+
+
+// =====================================================================
+//  PENGINGAT JURNAL VIA WHATSAPP (Dashboard Kurikulum)
+//  Jadwal guru yang jurnalnya belum diisi: hari ini (hanya jam yang sudah selesai) + hari sekolah
+//  sebelumnya di bulan ini. Pesan dibuka di WhatsApp kurikulum (wa.me) — tanpa layanan berbayar;
+//  SIGMA hanya mencatat kapan guru diingatkan. Aturan "sudah diisi" sama dengan pengingat email:
+//  guru tersebut punya jurnal untuk kelas & mapel itu pada tanggal itu.
+// =====================================================================
+var PENGINGAT_MAKS_BARIS = 10;    // baris jadwal yang ditulis di pesan; sisanya diringkas "dan N jadwal lainnya"
+
+function jamSelesai_(jamKe) {
+  var jp = jamPelajaran_(), d = daftarJam_(jamKe);
+  if (!d.length) return '';
+  var akhir = Math.max.apply(null, d);
+  return jp[akhir - 1] ? jp[akhir - 1].selesai : '';
+}
+// { user_id: [ {tanggal, jam_ke, kelas_id, mapel_id} ] } — satu kali baca Jadwal, Jurnal, HariLibur
+function tunggakanJurnal_(ta, hariIni, jamKini) {
+  var out = {}, awal = hariIni.slice(0, 8) + '01', akhir = hariIni;
+  if (awal < String(ta.tgl_mulai)) awal = String(ta.tgl_mulai);
+  if (akhir > String(ta.tgl_selesai)) akhir = String(ta.tgl_selesai);
+  if (awal > akhir) return out;
+  var hs = String(setting_('hari_sekolah') || '1,2,3,4,5').split(',').map(Number);
+  var libur = {}; all_('HariLibur').forEach(function (l) { libur[l.tanggal] = 1; });
+  var perHari = {}; all_('Jadwal').forEach(function (j) { if (j.ta_id === ta.ta_id) (perHari[String(j.hari)] = perHari[String(j.hari)] || []).push(j); });
+  var ada = {}; all_('Jurnal').forEach(function (j) { if (j.tanggal >= awal && j.tanggal <= akhir) ada[j.user_id + '|' + j.tanggal + '|' + j.kelas_id + '|' + j.mapel_id] = 1; });
+  for (var tgl = awal, aman = 0; tgl <= akhir && aman < 40; tgl = tambahHari_(tgl, 1), aman++) {
+    var wd = weekday_(tgl);
+    if (hs.indexOf(wd) < 0 || libur[tgl]) continue;
+    (perHari[String(wd)] || []).forEach(function (j) {
+      if (ada[j.user_id + '|' + tgl + '|' + j.kelas_id + '|' + j.mapel_id]) return;
+      if (tgl === hariIni) { var sel = jamSelesai_(j.jam_ke); if (sel && sel > jamKini) return; }   // jam belum selesai
+      (out[j.user_id] = out[j.user_id] || []).push({ tanggal: tgl, jam_ke: str_(j.jam_ke), kelas_id: j.kelas_id, mapel_id: j.mapel_id });
+    });
+  }
+  return out;
+}
+function tglSingkat_(tgl) { var p = String(tgl).split('-'); return HARI[weekday_(tgl) % 7] + ', ' + Number(p[2]) + ' ' + BULAN[Number(p[1]) - 1].slice(0, 3); }
+// Gabungkan jadwal kelas+mapel yang sama di hari yang sama ("jam ke 1-2, 5-6"), urut tanggal terbaru lalu jam
+function ringkasSesi_(list) {
+  var peta = {}, urut = [];
+  list.forEach(function (x) {
+    var k = x.tanggal + '|' + x.kelas_id + '|' + x.mapel_id;
+    if (!peta[k]) { peta[k] = { tanggal: x.tanggal, hari: HARI[weekday_(x.tanggal) % 7], kelas: namaKelas_(x.kelas_id), mapel: namaMapel_(x.mapel_id), jam: [] }; urut.push(peta[k]); }
+    if (x.jam_ke && peta[k].jam.indexOf(x.jam_ke) < 0) peta[k].jam.push(x.jam_ke);
+  });
+  urut.forEach(function (s) { s.jam.sort(function (a, b) { return jamAwal_(a) - jamAwal_(b); }); s.jam_ke = s.jam.join(', '); s._a = jamAwal_(s.jam[0]); delete s.jam; });
+  return urut.sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : a.tanggal > b.tanggal ? -1 : a._a - b._a; })
+    .map(function (s) { delete s._a; return s; });
+}
+function pesanPengingat_(nama, sesi, hariIni, s, pengirim) {
+  var baris = function (x, pakaiTgl) { return '• ' + (pakaiTgl ? tglSingkat_(x.tanggal) + ' · ' : '') + x.kelas + ' · ' + x.mapel + (x.jam_ke ? ' · jam ke ' + x.jam_ke : ''); };
+  var ini = sesi.filter(function (x) { return x.tanggal === hariIni; }), lalu = sesi.filter(function (x) { return x.tanggal !== hariIni; });
+  var muat = PENGINGAT_MAKS_BARIS, t = [];
+  t.push("Assalamu'alaikum warahmatullahi wabarakatuh.", 'Yth. Bapak/Ibu ' + nama + ',', '');
+  t.push('Kami dari Kurikulum ' + str_(s.nama_sekolah) + ' mengingatkan, jurnal mengajar berikut belum diisi di SIGMA:');
+  if (ini.length) { t.push('', '*Hari ini (' + HARI[weekday_(hariIni) % 7] + ', ' + tglIndo_(hariIni) + ')*'); ini.slice(0, muat).forEach(function (x) { t.push(baris(x, false)); }); muat -= Math.min(muat, ini.length); }
+  if (lalu.length && muat > 0) { t.push('', '*Sebelumnya bulan ini*'); lalu.slice(0, muat).forEach(function (x) { t.push(baris(x, true)); }); }
+  var sisa = sesi.length - Math.min(sesi.length, PENGINGAT_MAKS_BARIS);
+  if (sisa > 0) t.push('… dan ' + sisa + ' jadwal lainnya.');
+  t.push('', 'Mohon dilengkapi' + (str_(s.app_url) ? ' melalui: ' + str_(s.app_url) + '#/jurnal' : ' melalui menu Jurnal Mengajar di SIGMA.'));
+  t.push('Jazakumullahu khairan.', '', pengirim ? pengirim + '\nKurikulum ' + str_(s.nama_sekolah) : 'Kurikulum ' + str_(s.nama_sekolah));
+  return t.join('\n');
+}
+
+function apiPengingatJurnal_(ctx) {
+  var ta = taAktif_(), now = nowStr_(), hariIni = now.slice(0, 10), jamKini = now.slice(11, 16) || '23:59';
+  var bulanLabel = bulanIndo_(hariIni.slice(0, 7));
+  if (!ta) return ok_({ guru: [], bulan_label: bulanLabel, hari_ini: hariIni, jam: jamKini, total: 0 });
+  var t = tunggakanJurnal_(ta, hariIni, jamKini), s = settings_();
+  var akhirIngat = {};
+  all_('PengingatJurnal').forEach(function (p) { var a = akhirIngat[p.user_id]; if (!a || String(p.dikirim_pada) > String(a.dikirim_pada)) akhirIngat[p.user_id] = p; });
+  var guru = [];
+  all_('Users').forEach(function (u) {
+    if (u.status !== 'Aktif' || !t[u.user_id]) return;
+    var sesi = ringkasSesi_(t[u.user_id]), wa = normWa_(u.no_wa), ing = akhirIngat[u.user_id];
+    var hariIniN = sesi.filter(function (x) { return x.tanggal === hariIni; }).length;
+    guru.push({ user_id: u.user_id, nama: u.nama, wa: waValid_(wa) ? wa : '', jumlah: sesi.length, hari_ini: hariIniN, tunggakan: sesi.length - hariIniN, sesi: sesi,
+      diingatkan: ing ? { pada: str_(ing.dikirim_pada), oleh: namaUser_(ing.dikirim_oleh) } : null,
+      pesan: pesanPengingat_(u.nama, sesi, hariIni, s, ctx.user.nama) });
+  });
+  guru.sort(function (a, b) { return b.hari_ini - a.hari_ini || b.jumlah - a.jumlah || String(a.nama).localeCompare(String(b.nama)); });
+  return ok_({ guru: guru, bulan_label: bulanLabel, hari_ini: hariIni, jam: jamKini, total: guru.reduce(function (n, g) { return n + g.jumlah; }, 0) });
+}
+function apiPengingatCatat_(ctx, d) {
+  var u = by_('Users', 'user_id', str_(d.user_id));
+  if (!u) return fail_('Guru tidak ditemukan.');
+  var n = Math.max(0, Math.min(999, Math.floor(num_(d.jumlah) || 0))), pada = nowStr_();
+  ins_('PengingatJurnal', [{ pengingat_id: id_('PJW'), user_id: u.user_id, jumlah_sesi: String(n), dikirim_oleh: ctx.user.user_id, dikirim_pada: pada }]);
+  log_(ctx, 'Jurnal', 'Mengingatkan guru lewat WhatsApp', u.nama + ' · ' + n + ' jadwal belum diisi');
+  return ok_({ pada: pada, oleh: ctx.user.nama }, 'Pengingat dicatat.');
+}
+
+ROUTES['pengingat.jurnal'] = { roles: ADM, fn: apiPengingatJurnal_ };
+ROUTES['pengingat.catat'] = { roles: ADM, w: 1, fn: apiPengingatCatat_ };
+BATCH_BOLEH['pengingat.jurnal'] = 1;
 
 window.SigmaDemo = SigmaDemo;
 })();

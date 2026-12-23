@@ -772,6 +772,7 @@ PAGES.profil = {
               <div class="field"><label>Kata Sandi Baru</label><input class="input" type="password" id="pw-baru" placeholder="Minimal 8 karakter" autocomplete="new-password"></div>
               <div class="field"><label>Konfirmasi Kata Sandi Baru</label><input class="input" type="password" id="pw-konf" placeholder="Ulangi kata sandi baru" autocomplete="new-password"></div>
               <button class="btn btn-primary btn-block" id="pw-simpan">Simpan Perubahan</button></div></div>
+          <div class="card" id="pf-ttd"></div>
         </div>
         <div class="stack">
           <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-lime">${ic('graduation-cap')}</span><div><h3 class="card-title">Mapel &amp; Kelas yang Diampu</h3><p class="card-sub">Klik chip untuk memilih atau mengubah mata pelajaran dan kelas</p></div></div><span id="pf-stat">${badge('Tersimpan', 'b-success')}</span></div>
@@ -783,6 +784,7 @@ PAGES.profil = {
         </div>
       </div>`;
     if (window.innerWidth < 1100) $('#pf-grid').style.gridTemplateColumns = '1fr';
+    TtdKartu.pasang($('#pf-ttd'), ctx);
     const jst = { jadwal: st.jadwal, kelas: [], mapel: [], jp: S.boot.jam_pelajaran };
     const segarJ = () => { jst.kelas = S.boot.kelas.filter(k => st.kelas.includes(k.kelas_id)).sort(urutKelas); jst.mapel = S.boot.mapel.filter(m => st.mapel.includes(m.mapel_id)); };
     const tandaUbah = () => { st.ubah = true; $('#pf-stat').innerHTML = badge('Belum disimpan', 'b-warning'); };

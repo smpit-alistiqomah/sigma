@@ -582,6 +582,11 @@ input[type=range] { width: 100%; accent-color: var(--lime); }
 .drop b { display: block; margin-bottom: 4px; }
 .drop small { color: var(--text-2); }
 .kop-preview { border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; background: #fff; }
+.kop-preview { overflow: hidden; }
+/* kertas selebar A4 diperkecil sesuai kotak; absolut agar tidak ikut melebarkan tata letak di HP */
+.kop-preview .kop-skala { position: relative; overflow: hidden; width: 100%; min-height: 60px; }
+.kop-preview .kop-kertas { position: absolute; top: 0; left: 0; width: 695px; transform-origin: top left; }
+.kop-preview .kop-kertas img { width: 118px; height: 118px; }
 .kop-preview .kp { display: flex; gap: 14px; align-items: center; }
 .kop-preview img { width: 60px; height: 60px; object-fit: contain; }
 .kop-preview .kp-text { flex: 1; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
@@ -898,4 +903,82 @@ button.rk-pill { font: inherit; font-size: 12.5px; font-weight: 600; cursor: poi
   .saring-tog { display: flex; width: 100%; justify-content: space-between; }
   .saring:not(.buka) .filter-card, .saring:not(.buka) .saring-isi { display: none; }
   .saring.buka .saring-tog { margin-bottom: 12px; }
+}
+
+/* ---------------- Agenda Kelas ---------------- */
+.ag-pilih .select { height: 42px; width: auto; min-width: 150px; }
+.ag-id-isi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 24px; }
+.ag-id-isi > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ag-id-isi .lbl { font-size: 12.5px; color: var(--text-2); font-weight: 600; }
+.ag-id-isi b { font-size: 15.5px; }
+.ag-id-isi .muted { font-size: 12.5px; }
+.ag-hari { padding-bottom: 8px; }
+.ag-hari-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.ag-hari-head h3 { margin: 0; font-size: 16.5px; display: flex; align-items: center; gap: 8px; }
+.ag-tbl td { vertical-align: middle; }
+.ag-tbl .ag-jam .muted { font-size: 12px; }
+.ag-tbl .ag-th { font-size: 13px; max-width: 220px; }
+.ag-tbl tr.ag-belum td { background: #FFFBEB; }
+.ag-tbl tr.ag-saya td:first-child { box-shadow: inset 3px 0 0 var(--amber, #F6B84B); }
+.ag-ttd { width: 120px; }
+.ag-ttd img { display: block; height: 34px; max-width: 110px; object-fit: contain; }
+.ag-isi { margin-left: 6px; height: 30px; padding: 0 10px; }
+.ag-bar { display: flex; align-items: center; gap: 10px; }
+.ag-bar .bar { flex: 1; }
+.ag-pratinjau { position: relative; height: min(70vh, 900px); overflow: hidden; background: #E9ECE6; border-radius: 12px; }
+.ag-pratinjau iframe { position: absolute; top: 0; left: 0; width: 820px; border: 0; background: #fff; transform-origin: 0 0; display: block; }
+.ttd-pad { position: relative; height: 170px; border: 1.5px dashed #C9D0C2; border-radius: 14px; background: #FDFDFB; touch-action: none; overflow: hidden; }
+.ttd-pad canvas { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.ttd-garis { position: absolute; left: 24px; right: 24px; bottom: 38px; border-bottom: 1px solid #D8DDD2; pointer-events: none; }
+.ttd-petunjuk { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 12.5px; color: #98A28F; pointer-events: none; }
+.ttd-lihat { border: 1px solid var(--border); border-radius: 14px; background: #FDFDFB; display: grid; place-items: center; padding: 18px; min-height: 120px; }
+.ttd-lihat img { max-height: 90px; max-width: 100%; }
+@media (max-width: 900px) {
+  .ag-id-isi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ag-pilih { width: 100%; }
+  .ag-pilih .select { flex: 1; min-width: 0; }
+}
+@media (max-width: 560px) {
+  .ag-pilih #ag-cetak { width: 100%; }
+  .ag-kpi { grid-template-columns: 1fr 1fr; }
+  .ag-kpi > :first-child { grid-column: span 2; }
+  /* tabel agenda di HP: satu kartu per jam pelajaran */
+  .tbl.ag-tbl thead { display: none; }
+  .tbl.ag-tbl, .tbl.ag-tbl tbody { display: block; width: 100%; }
+  .tbl.ag-tbl tr { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 2px 10px; padding: 12px 6px; border-bottom: 1px solid var(--border); }
+  .tbl.ag-tbl tr.ag-belum { background: #FFFBEB; border-radius: 10px; }
+  .tbl.ag-tbl td { display: block; padding: 0; border: 0; background: none !important; box-shadow: none !important; }
+  .tbl.ag-tbl td.ag-jam { grid-row: span 4; white-space: normal; }
+  .tbl.ag-tbl td.ag-jam .muted { font-size: 11.5px; line-height: 1.35; }
+  .tbl.ag-tbl td:nth-child(2) { grid-column: 2; }
+  .tbl.ag-tbl td:nth-child(3) { grid-column: 2; font-size: 13.5px; }
+  .tbl.ag-tbl td.ag-th { grid-column: 2; font-size: 12.5px; color: var(--text-2); }
+  .tbl.ag-tbl td.ag-th:has(.muted) { display: none; }
+  .tbl.ag-tbl td:nth-child(5) { grid-column: 2; font-size: 12.5px; color: var(--text-2); }
+  .tbl.ag-tbl td.ag-ttd { grid-column: 3; grid-row: 1 / span 3; width: auto; align-self: center; }
+  .tbl.ag-tbl td.ag-ttd img { height: 30px; max-width: 80px; }
+  .ag-isi { margin: 6px 0 0; display: inline-flex; }
+}
+
+/* ---------- Pengingat jurnal via WhatsApp (Dashboard Kurikulum) ---------- */
+.ingat-list { border-top: 1px solid var(--border); }
+.ingat-row { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 1.5fr) 210px; gap: 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.ingat-row:last-child { border-bottom: 0; }
+.ingat-guru { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.ingat-guru b { display: block; font-weight: 600; }
+.ingat-angka { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.ingat-sesi { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--text-2); min-width: 0; }
+.ingat-sesi details summary { cursor: pointer; color: var(--primary); font-weight: 600; list-style: none; }
+.ingat-sesi details summary::-webkit-details-marker { display: none; }
+.ingat-sesi details span { display: block; }
+.ingat-aksi { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.ingat-status { color: var(--success, #15803D); font-size: 12px; line-height: 1.35; display: inline-flex; gap: 4px; align-items: flex-start; text-align: right; }
+.ingat-status .ic { flex: 0 0 auto; margin-top: 2px; }
+.ingat-status:empty { display: none; }
+@media (max-width: 760px) {
+  .ingat-row { grid-template-columns: 1fr; gap: 8px; }
+  .ingat-aksi { flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; }
+  .ingat-aksi .btn { order: -1; }
+  .ingat-status { text-align: left; }
+  .ingat-aksi .btn { flex: 0 0 auto; }
 }

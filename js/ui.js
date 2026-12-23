@@ -162,7 +162,10 @@ function popMenu(anchor, items) {
 }
 
 // ---------- Cetak via iframe tersembunyi (tanpa popup) ----------
+// Halaman yang dibuka sebagai artifact Claude (mode demo) tidak boleh memicu unduhan/cetak langsung
+const DI_ARTIFACT = !!(window.claude && typeof window.claude.use === 'function');
 function printHtml(html) {
+  if (DI_ARTIFACT) { simpanFile('Cetak SIGMA.html', new Blob([html], { type: 'text/html' })).then(ok => { if (ok) toast('Halaman cetak disimpan sebagai HTML. Buka file itu, lalu cetak dari browser.', 'info', 6000); }); return; }
   const f = $('#print-frame');
   f.onload = () => { setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Gagal membuka dialog cetak.', 'error'); } }, 350); f.onload = null; };
   f.srcdoc = html;
@@ -180,13 +183,24 @@ async function unduhExcel(namaFile, sheets) {
     await loadScript('js/vendor/xlsx.full.min.js');
     const wb = XLSX.utils.book_new();
     Object.keys(sheets).forEach(n => { const ws = XLSX.utils.aoa_to_sheet(sheets[n]); ws['!cols'] = (sheets[n][0] || []).map((_, i) => ({ wch: Math.min(48, Math.max(8, ...sheets[n].map(r => String(r[i] === null || r[i] === undefined ? '' : r[i]).length + 2))) })); XLSX.utils.book_append_sheet(wb, ws, n.slice(0, 31)); });
-    XLSX.writeFile(wb, namaFile.replace(/[^\w\- ]+/g, '').trim() + '.xlsx');
-  } catch (e) { toast(e.message, 'error'); }
+    const isi = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    return simpanFile(namaFile.replace(/[^\w\- ]+/g, '').trim() + '.xlsx', new Blob([isi], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  } catch (e) { toast(e.message, 'error'); return false; }
 }
 function unduhTeks(nama, isi, tipe = 'text/csv') {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + isi], { type: tipe + ';charset=utf-8' }));
-  a.download = nama; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return simpanFile(nama, new Blob(['\ufeff' + isi], { type: tipe + ';charset=utf-8' }));
+}
+// Simpan berkas ke perangkat pengguna. true bila diserahkan ke browser/perangkat.
+async function simpanFile(nama, blob) {
+  if (DI_ARTIFACT) {
+    let dl = null; try { dl = await window.claude.use('downloads'); } catch (e) { }
+    if (!dl) { toast('Mengunduh berkas tidak tersedia di tampilan ini.', 'warning'); return false; }
+    try { await dl.save({ filename: nama, data: blob }); return true; }
+    catch (e) { if (e && e.code !== 'declined') toast('Berkas tidak tersimpan: ' + (e.message || e.code || 'gagal'), 'warning'); return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return true;
 }
 
 // ---------- Nomor WhatsApp ----------
