@@ -996,3 +996,55 @@ button.rk-pill { font: inherit; font-size: 12.5px; font-weight: 600; cursor: poi
   .ingat-status { text-align: left; }
   .ingat-aksi .btn { flex: 0 0 auto; }
 }
+
+/* ---------- Kelengkapan data (Dashboard Kurikulum) ---------- */
+.leng-list { border-top: 1px solid var(--border); }
+.leng-row { border-bottom: 1px solid var(--border); padding: 11px 0; }
+.leng-row:last-child { border-bottom: 0; }
+.leng-head { display: flex; align-items: center; gap: 12px; }
+.leng-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.leng-row.ok .leng-ic { background: #DCFCE7; color: #15803D; }
+.leng-row.kurang .leng-ic { background: #FEF3C7; color: #B45309; }
+.leng-teks { flex: 1; min-width: 0; }
+.leng-teks b { display: block; font-weight: 600; }
+.leng-teks small { color: var(--text-2); font-size: 13px; }
+.leng-isi { margin: 10px 0 2px 44px; display: flex; flex-direction: column; gap: 6px; }
+.leng-item { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 9px 12px; background: var(--surface-2); border-radius: 10px; }
+.leng-nama { min-width: 0; }
+.leng-nama b { display: block; font-weight: 600; font-size: 14px; }
+.leng-nama small { color: var(--text-2); font-size: 12.5px; }
+.leng-aksi { display: flex; gap: 8px; align-items: center; flex: none; }
+.leng-aksi .input { width: 170px; height: 36px; }
+.leng-tautan { font-size: 13px; font-weight: 600; color: var(--primary); margin-top: 2px; display: inline-flex; gap: 4px; align-items: center; text-decoration: none; }
+@media (max-width: 560px) {
+  .leng-head { flex-wrap: wrap; align-items: flex-start; }
+  .leng-head .btn { padding-top: 0; padding-bottom: 0; }
+  .leng-teks { flex-basis: calc(100% - 44px); }
+  .leng-head .badge { margin-left: 44px; }
+  .leng-isi { margin-left: 0; }
+  .leng-item { flex-direction: column; align-items: stretch; }
+  .leng-aksi { flex-wrap: wrap; }
+  .leng-aksi .input { flex: 1; width: auto; }
+}
+
+/* ---------- Input Nilai & Kehadiran di layar sedang (menu samping terbuka, 901–1280 px) ----------
+   Laptop kecil, tablet posisi miring, atau HP dengan "Situs desktop": kolom diringkas agar tabel
+   tetap muat di dalam kartu dan tidak terpotong di kanan. Di HP biasa (≤ 900 px) tetap tampilan kartu. */
+.n-filter { align-items: end; }
+.n-filter .field > label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 901px) and (max-width: 1280px) {
+  .n-filter { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g-head, .g-row { grid-template-columns: 44px 96px minmax(140px, 1.2fr) 100px 170px minmax(120px, 1fr) 64px; }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  .g-head > :nth-child(2), .g-row > .g-nis { display: none; }
+  .g-row .g-sub { display: block !important; font-size: 12px; }
+  .g-head, .g-row { grid-template-columns: 34px minmax(120px, 1.3fr) 84px minmax(130px, .9fr) minmax(96px, 1fr) 60px; }
+  .g-head > div, .g-row > div { padding-left: 8px; padding-right: 8px; }
+  .g-input { width: 64px; }
+  .hadir-head > :nth-child(2), .hadir-row > .h-nis { display: none; }
+  .hadir-head, .hadir-row { grid-template-columns: 34px minmax(130px, 1.2fr) 176px minmax(110px, 1fr); }
+  .hadir-head > div, .hadir-row > div { padding-left: 8px; padding-right: 8px; }
+  .hs { gap: 6px; }
+  .hs button { width: 34px; height: 34px; }
+}

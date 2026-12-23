@@ -154,7 +154,7 @@ const App = {
           { action: 'dash.guru', data: { ta_id: ta ? ta.ta_id : '', kelas_id: '', mapel_id: '', dari: '', sampai: '' } });
       }
       if ((S.user.wali_kelas || []).length) list.push({ action: 'perwalian.data', data: { kelas_id: S.user.wali_kelas[0] } });
-      if (isAdmin()) list.push({ action: 'dash.kurikulum', data: { ta_id: ta ? ta.ta_id : '', tingkat: '', mapel_id: '' } }, { action: 'pengingat.jurnal', data: {} }, { action: 'pengajuan.list', data: {} }, { action: 'guru.list', data: {} });
+      if (isAdmin()) list.push({ action: 'dash.kurikulum', data: { ta_id: ta ? ta.ta_id : '', tingkat: '', mapel_id: '' } }, { action: 'pengingat.jurnal', data: {} }, { action: 'kelengkapan.data', data: {} }, { action: 'pengajuan.list', data: {} }, { action: 'guru.list', data: {} });
       if (!list.length) return;
       apiSiapkanBanyak(list).then(() => {
         // tahap 2: pratinjau laporan siswa pertama (layar Laporan Siswa langsung tampil lengkap)

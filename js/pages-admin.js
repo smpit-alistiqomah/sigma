@@ -73,6 +73,7 @@ PAGES.dashboard = {
         ${kpi({ alt: 1, label: 'Laporan Terkirim Bulan Ini', value: k.laporan, icon: 'send', chip: 'chip-blue' })}
         ${kpi({ alt: 1, label: 'Rata-rata Kehadiran Sekolah', value: k.kehadiran === null ? '—' : k.kehadiran + '%', icon: 'user-round-check', chip: 'chip-mint', tag: hadirTag, tagClass: hadirTag === 'Perlu Perhatian' ? 'b-warning' : 'b-success' })}
       </div>
+      <div class="card mt" id="d-lengkap"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-lime">${ic('list-checks')}</span><div><h3 class="card-title">Kelengkapan Data</h3><p class="card-sub">Memeriksa data guru, kelas, dan pengaturan…</p></div></div></div>${skelBlock(90)}</div>
       <div class="card mt" id="d-ingat"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-amber">${ic('message-circle')}</span><div><h3 class="card-title">Guru Belum Mengisi Jurnal</h3><p class="card-sub">Memuat jadwal yang belum diisi…</p></div></div></div>${skelBlock(120)}</div>
       <div class="card mt"><div class="card-head"><div><h3 class="card-title">Status Guru</h3><p class="card-sub">Pemantauan jurnal harian, kelengkapan nilai rapor, dan laporan orang tua bulan ini</p></div><button class="btn btn-outline btn-sm" id="d-xl">${ic('download', 'ic-sm')} Unduh Rekap</button></div>
         ${d.status_guru.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Nama Guru</th><th>Mata Pelajaran</th><th>Jurnal Hari Ini</th><th style="min-width:200px">Kelengkapan Nilai</th><th title="Mapel yang bobot nilainya sudah difinalisasi guru">Bobot Nilai</th><th>Status Final</th><th style="min-width:170px" title="Siswa yang sudah menerima laporan perkembangan lewat WhatsApp bulan ini, dari seluruh siswa yang diajar">Laporan Ortu ${esc(d.bulan_label || '')}</th><th class="n">Aksi</th></tr></thead><tbody>
@@ -94,6 +95,7 @@ PAGES.dashboard = {
     if (d.chart_kelas.length) barKelas($('#d-ch1'), d.chart_kelas.map(c => c.label), d.chart_kelas.map(c => c.rata), d.kkm, { min: 50 });
     if (d.tren.length) lineJumlah($('#d-ch2'), d.tren.map(t => t.label), d.tren.map(t => t.jumlah));
     $$('[data-g]').forEach(b => b.onclick = () => popMenu(b, [{ label: 'Lihat Jurnal Bulan Ini', icon: 'book-open', onClick: () => pantauJurnal(b.dataset.g) }, { label: 'Kelola Akun Guru', icon: 'user-cog', onClick: () => location.hash = '#/guru' }]));
+    kelengkapanData($('#d-lengkap'));
     pengingatJurnal($('#d-ingat'));
     $('#d-xl').onclick = () => unduhExcel('Status Guru ' + S.today, { 'Status Guru': [['Nama Guru', 'Mapel & Kelas', 'Jurnal Hari Ini', 'Kelengkapan Nilai (%)', 'Bobot Final', 'Status Final', 'Kelas-Mapel Final', 'Laporan Ortu ' + (d.bulan_label || 'Bulan Ini')]].concat(d.status_guru.map(g => [g.nama, g.mapel, g.jurnal, g.kelengkapan, `${g.bobot_n || 0}/${g.bobot_total || 0}`, g.final, `${g.final_n}/${g.final_total}`, `${g.laporan_n || 0}/${g.laporan_total || 0}`])) });
   }
@@ -133,6 +135,62 @@ async function pengingatJurnal(el) {
       x.diingatkan = { pada: S.today + ' ' + new Date().toTimeString().slice(0, 5), oleh: S.user.nama };
       const st = $('.ingat-status', b.closest('[data-u]')); if (st) st.innerHTML = ingatTeks(x.diingatkan);
       api('pengingat.catat', { user_id: x.user_id, jumlah: x.jumlah }).then(h => { if (!h.success) toast('Catatan pengingat belum tersimpan: ' + h.message, 'warning'); });
+    });
+  };
+  gambar();
+}
+// Kartu cek kelengkapan data: jadwal mengajar, nomor WA, tanda tangan, wali kelas, pengaturan sekolah.
+// Hanya membaca. Nomor WA bisa langsung diisi di sini; jadwal membuka jendela penugasan yang sama dengan Kelola Guru.
+async function kelengkapanData(el, segar) {
+  if (!el) return;
+  const r = await api('kelengkapan.data', {}, segar ? { segar: true } : {});
+  if (!el.isConnected) return;
+  const kepala = (sub, kanan = '') => `<div class="card-head"><div class="card-titlebox"><span class="chipic chip-lime">${ic('list-checks')}</span><div><h3 class="card-title">Kelengkapan Data</h3><p class="card-sub">${sub}</p></div></div>${kanan}</div>`;
+  if (!r.success) { el.innerHTML = kepala('Data yang dipakai Agenda Kelas, pengingat WA, dan kop cetak') + errorBox(r.message, () => kelengkapanData(el, true)); return; }
+  const d = r.data, buka = new Set(el._buka || []);
+  const BAG = [
+    { k: 'jadwal', icon: 'calendar-days', judul: 'Jadwal mengajar guru', ok: 'Semua guru sudah mengisi jadwal untuk kelas & mapel yang diampu.', desc: 'Dipakai Agenda Kelas dan pengingat jurnal. Guru yang jadwalnya kosong tidak akan muncul di keduanya.', satuan: 'guru', list: d.jadwal, href: '#/guru', tautan: 'Kelola Guru' },
+    { k: 'wa', icon: 'phone', judul: 'Nomor WhatsApp guru', ok: 'Semua guru sudah punya nomor WhatsApp.', desc: 'Dipakai tombol Kirim WA. Nomor bisa langsung diisi di sini.', satuan: 'guru', list: d.wa },
+    { k: 'ttd', icon: 'signature', judul: 'Tanda tangan digital guru', ok: 'Semua guru yang mengajar sudah membuat tanda tangan.', desc: 'Dibuat guru sendiri di Profil Saya; tampil di cetak Agenda Kelas.', satuan: 'guru', list: d.ttd },
+    { k: 'kelas', icon: 'school', judul: 'Wali kelas', ok: 'Semua kelas sudah punya wali kelas aktif.', desc: 'Nama wali kelas tampil di cetak Agenda Kelas dan Rekap Perwalian.', satuan: 'kelas', list: d.kelas, href: '#/master', tautan: 'Data Master' },
+    { k: 'pengaturan', icon: 'settings', judul: 'Identitas sekolah & kop surat', ok: 'Identitas, kop, kepala sekolah, dan alamat aplikasi sudah diisi.', desc: 'Dipakai kop surat, tanda tangan cetak, dan tautan di pesan WA.', satuan: 'isian', list: d.pengaturan, href: '#/pengaturan', tautan: 'Pengaturan Sekolah' }
+  ];
+  const item = (b, x) => {
+    const kiri = `<div class="leng-nama"><b>${esc(x.nama || x.nama_kelas || x.label)}</b><small>${esc(x.ket || (b.k === 'ttd' ? 'Belum membuat tanda tangan' : ''))}</small></div>`;
+    let aksi = '';
+    if (b.k === 'jadwal') aksi = `<button class="btn btn-outline btn-sm" data-atur>${ic('calendar-days', 'ic-sm')} Atur jadwal</button>${x.wa ? `<button class="btn btn-wa btn-sm" data-kirim>${ic('message-circle', 'ic-sm')} Kirim WA</button>` : ''}`;
+    if (b.k === 'wa') aksi = `<input class="input" inputmode="tel" autocomplete="off" placeholder="08xxxxxxxxxx" aria-label="Nomor WhatsApp ${esc(x.nama)}" data-nowa><button class="btn btn-primary btn-sm" data-simpan-wa>${ic('save', 'ic-sm')} Simpan</button>`;
+    if (b.k === 'ttd') aksi = x.wa ? `<button class="btn btn-wa btn-sm" data-kirim>${ic('message-circle', 'ic-sm')} Minta lewat WA</button>` : '<span class="muted" style="font-size:12.5px">No. WA kosong</span>';
+    return `<div class="leng-item" data-id="${esc(x.user_id || x.kelas_id || x.kunci)}">${kiri}${aksi ? `<div class="leng-aksi">${aksi}</div>` : ''}</div>`;
+  };
+  const gambar = () => {
+    const lengkap = BAG.filter(b => !b.list.length).length;
+    el.innerHTML = kepala(`Data yang dipakai Agenda Kelas, pengingat WA, dan kop cetak${d.ta_label ? ' · ' + esc(d.ta_label) : ''}.`,
+      lengkap === BAG.length ? '<span class="badge b-success">Semua lengkap</span>' : `<span class="badge b-warning">${lengkap} dari ${BAG.length} lengkap</span>`) +
+      `<div class="leng-list">${BAG.map(b => {
+        const n = b.list.length, terbuka = n && buka.has(b.k);
+        return `<div class="leng-row ${n ? 'kurang' : 'ok'}" data-k="${b.k}"><div class="leng-head"><span class="leng-ic">${ic(n ? 'triangle-alert' : 'circle-check', 'ic-sm')}</span>
+          <div class="leng-teks"><b>${b.judul}</b><small>${n ? b.desc : b.ok}</small></div>
+          ${n ? `<span class="badge b-warning">${n} ${b.satuan}</span><button class="btn btn-ghost btn-sm" data-tog aria-expanded="${terbuka ? 'true' : 'false'}">${terbuka ? 'Tutup' : 'Lihat'}</button>` : '<span class="badge b-success">Lengkap</span>'}</div>
+          ${terbuka ? `<div class="leng-isi">${b.list.map(x => item(b, x)).join('')}${b.href ? `<a class="leng-tautan" href="${b.href}">${ic('arrow-right', 'ic-xs')} Buka ${b.tautan}</a>` : ''}</div>` : ''}</div>`;
+      }).join('')}</div>`;
+    const cari = (tombol) => { const row = tombol.closest('[data-k]'), b = BAG.find(x => x.k === row.dataset.k), id = tombol.closest('[data-id]').dataset.id; return { b, x: b.list.find(y => (y.user_id || y.kelas_id || y.kunci) === id) }; };
+    $$('[data-tog]', el).forEach(t => t.onclick = () => { const k = t.closest('[data-k]').dataset.k; buka.has(k) ? buka.delete(k) : buka.add(k); el._buka = [...buka]; gambar(); });
+    $$('[data-kirim]', el).forEach(t => t.onclick = () => { const { x } = cari(t); if (!x) return; bukaTab(linkWa(x.wa, x.pesan)); t.classList.replace('btn-wa', 'btn-outline'); t.innerHTML = `${ic('check', 'ic-sm')} WA dibuka`; });
+    $$('[data-atur]', el).forEach(t => t.onclick = async () => {
+      const { x } = cari(t); if (!x) return; setBusy(t, true, 'Membuka…');
+      const gl = await api('guru.list', {}); setBusy(t, false);
+      const g = gl.success && gl.data.find(y => y.user_id === x.user_id);
+      if (!g) { toast(gl.message || 'Data guru tidak ditemukan.', 'error'); return; }
+      PAGES.guru.penugasan(g, () => { kelengkapanData(el, true); pengingatJurnal($('#d-ingat')); });
+    });
+    $$('[data-simpan-wa]', el).forEach(t => t.onclick = async () => {
+      const { x } = cari(t), inp = $('[data-nowa]', t.closest('.leng-item')), nomor = inp.value.trim();
+      if (!nomor) { toast('Isi nomor WhatsApp dulu.', 'warning'); inp.focus(); return; }
+      setBusy(t, true, 'Menyimpan…');
+      const h = await api('profil.simpan', { user_id: x.user_id, no_wa: nomor });
+      setBusy(t, false); toast(h.message === 'Profil tersimpan.' ? `Nomor WA ${x.nama} tersimpan.` : h.message, h.success ? 'success' : 'error');
+      if (h.success) { kelengkapanData(el, true); pengingatJurnal($('#d-ingat')); }
     });
   };
   gambar();

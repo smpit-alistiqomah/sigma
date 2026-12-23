@@ -192,7 +192,7 @@ PAGES.nilai = {
     v.innerHTML = `
       <div class="page-head"><div><h1 class="page-title">Input Nilai</h1><p class="page-sub">Kelola nilai harian, tugas, dan evaluasi siswa secara real-time.</p></div><span class="sync-pill" id="sync"><span class="dot"></span><span>Sinkronisasi Otomatis Aktif</span></span></div>
       <div class="card mb">
-        <div class="form-grid fg-5">
+        <div class="form-grid fg-5 n-filter">
           <div class="field"><label>Kelas</label><select class="select" data-pick="kelas"></select></div>
           <div class="field"><label>Mapel</label><select class="select" data-pick="mapel"></select></div>
           <div class="field"><label>Materi / Bab</label><select class="select" id="n-materi"></select></div>

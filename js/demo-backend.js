@@ -340,6 +340,14 @@ function seedDemo_() {
     ttdDemo.push({ user_id: uid, gambar: 'data:image/svg+xml;utf8,' + encodeURIComponent(svg), diubah_pada: today + ' 07:00' });
   });
   ins_('TandaTangan', ttdDemo);
+  // contoh data yang belum lengkap, agar kartu "Kelengkapan Data" di Dashboard Kurikulum punya temuan
+  var uNama = function (n) { return all_('Users').filter(function (u) { return u.nama === n; })[0]; };
+  var rinaU = uNama('Rina Marlina, M.Pd.'); if (rinaU) upd_('Users', 'user_id', rinaU.user_id, { no_wa: '' });
+  var ahmadU = uNama('Ahmad Fauzi, S.Pd.');
+  if (ahmadU) {
+    var pAhmad = all_('Penugasan').filter(function (p) { return p.user_id === ahmadU.user_id && p.ta_id === ta.ta_id; }).pop();
+    if (pAhmad) del_('Jadwal', function (j) { return j.user_id === ahmadU.user_id && j.kelas_id === pAhmad.kelas_id && j.mapel_id === pAhmad.mapel_id; });
+  }
 
   // Riwayat laporan contoh (7A)
   var lap = [];
@@ -2972,6 +2980,55 @@ function apiPengingatCatat_(ctx, d) {
 ROUTES['pengingat.jurnal'] = { roles: ADM, fn: apiPengingatJurnal_ };
 ROUTES['pengingat.catat'] = { roles: ADM, w: 1, fn: apiPengingatCatat_ };
 BATCH_BOLEH['pengingat.jurnal'] = 1;
+
+
+// =====================================================================
+//  CEK KELENGKAPAN DATA (Dashboard Kurikulum)
+//  Data yang dipakai Agenda Kelas, pengingat WA, dan kop cetak: jadwal mengajar, nomor WA,
+//  tanda tangan guru, wali kelas, dan pengaturan sekolah. Hanya membaca — tidak mengubah apa pun.
+// =====================================================================
+function pesanLengkapi_(nama, isi, s, pengirim) {
+  var url = str_(s.app_url) ? ' ' + str_(s.app_url) + '#/profil' : '';
+  return ["Assalamu'alaikum warahmatullahi wabarakatuh.", 'Yth. Bapak/Ibu ' + nama + ',', '',
+    isi, '', 'Caranya: buka SIGMA → menu Profil Saya' + (url ? ':' + url : '.'),
+    'Jazakumullahu khairan.', '', (pengirim ? pengirim + '\n' : '') + 'Kurikulum ' + str_(s.nama_sekolah)].join('\n');
+}
+function apiKelengkapanData_(ctx) {
+  var ta = taAktif_(), s = settings_(), taId = ta ? ta.ta_id : '';
+  var users = all_('Users').filter(function (u) { return u.status === 'Aktif'; });
+  var png = {}, jdw = {};
+  all_('Penugasan').forEach(function (p) { if (p.ta_id === taId) (png[p.user_id] = png[p.user_id] || []).push(p); });
+  all_('Jadwal').forEach(function (j) { if (j.ta_id === taId) jdw[j.user_id + '|' + j.kelas_id + '|' + j.mapel_id] = 1; });
+  var ttd = {}; all_('TandaTangan').forEach(function (t) { if (str_(t.gambar)) ttd[t.user_id] = 1; });
+  var guru = users.filter(function (u) { return png[u.user_id] || u.peran === 'GURU'; })
+    .sort(function (a, b) { return String(a.nama).localeCompare(String(b.nama)); });
+  var jadwal = [], wa = [], tt = [];
+  guru.forEach(function (u) {
+    var nowa = normWa_(u.no_wa), waOk = waValid_(nowa), p = png[u.user_id] || [];
+    var kosong = p.filter(function (x) { return !jdw[u.user_id + '|' + x.kelas_id + '|' + x.mapel_id]; });
+    if (!p.length || kosong.length) {
+      var daftar = kosong.map(function (x) { return namaKelas_(x.kelas_id) + ' ' + namaMapel_(x.mapel_id); });
+      var ket = !p.length ? 'Belum memilih mata pelajaran & kelas' : kosong.length === p.length ? 'Belum ada jadwal sama sekali (' + p.length + ' kelas-mapel)' : 'Belum ada jadwal: ' + daftar.join(', ');
+      jadwal.push({ user_id: u.user_id, nama: u.nama, ket: ket, wa: waOk ? nowa : '',
+        pesan: pesanLengkapi_(u.nama, !p.length ? 'Mohon pilih mata pelajaran, kelas, dan jadwal mengajar Bapak/Ibu di SIGMA. Jadwal ini dipakai untuk Agenda Kelas dan pengingat jurnal.'
+          : 'Mohon lengkapi Jadwal Mengajar di SIGMA untuk: ' + daftar.join(', ') + '. Jadwal ini dipakai untuk Agenda Kelas dan pengingat jurnal.', s, ctx.user.nama) });
+    }
+    if (!waOk) wa.push({ user_id: u.user_id, nama: u.nama, ket: str_(u.no_wa) ? 'Nomor tidak valid: ' + str_(u.no_wa) : 'Belum diisi' });
+    if (p.length && !ttd[u.user_id]) tt.push({ user_id: u.user_id, nama: u.nama, wa: waOk ? nowa : '',
+      pesan: pesanLengkapi_(u.nama, 'Mohon buat tanda tangan digital satu kali di SIGMA (bagian Tanda Tangan Digital). Tanda tangan ini otomatis tampil di Agenda Kelas yang dicetak wali kelas.', s, ctx.user.nama) });
+  });
+  var aktif = {}; users.forEach(function (u) { aktif[u.user_id] = u.nama; });
+  var kelas = all_('Kelas').slice().sort(urutKelas_).filter(function (k) { return !aktif[k.wali_user_id]; })
+    .map(function (k) { return { kelas_id: k.kelas_id, nama_kelas: k.nama_kelas, ket: k.wali_user_id ? 'Wali kelas sudah nonaktif' : 'Wali kelas belum ditetapkan' }; });
+  var bawaan = function (k) { return !str_(s[k]) || str_(s[k]) === str_(PENGATURAN_DEFAULT[k]); };
+  var cek = [['nama_sekolah', 'Nama sekolah', 'Masih isian bawaan'], ['alamat', 'Alamat sekolah', 'Masih isian bawaan'], ['kop_baris1', 'Nama yayasan di kop', 'Masih isian bawaan'],
+    ['logo_data', 'Logo sekolah', 'Belum diunggah'], ['nama_kepsek', 'Nama kepala sekolah', 'Belum diisi (tampil di Agenda & laporan)'],
+    ['kota_ttd', 'Kota untuk tanggal tanda tangan', 'Masih isian bawaan'], ['app_url', 'Alamat aplikasi', 'Belum diisi (tautan di pesan WA & email tidak muncul)']];
+  var pengaturan = cek.filter(function (c) { return bawaan(c[0]); }).map(function (c) { return { kunci: c[0], label: c[1], ket: !str_(s[c[0]]) && c[2] === 'Masih isian bawaan' ? 'Belum diisi' : c[2] }; });
+  return ok_({ jadwal: jadwal, wa: wa, ttd: tt, kelas: kelas, pengaturan: pengaturan, jumlah_guru: guru.length, ta_label: ta ? taLabel_(ta) : '' });
+}
+ROUTES['kelengkapan.data'] = { roles: ADM, fn: apiKelengkapanData_ };
+BATCH_BOLEH['kelengkapan.data'] = 1;
 
 window.SigmaDemo = SigmaDemo;
 })();
