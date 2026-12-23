@@ -92,7 +92,7 @@ function gambarRingkasan(el, o) {
   const buka = x => x.href ? `a href="${x.href}"` : x.aksi ? `button type="button" data-rk="${x.aksi}"` : 'div';
   const tutup = x => x.href ? 'a' : x.aksi ? 'button' : 'div';
   const baris = x => `<${buka(x)} class="rk-row">${ic(x.ikon, 'ic-sm rk-i ' + (x.warna || 'putih'))}<span class="rk-t">${x.teks}</span>${x.ekor || ''}${x.href || x.aksi ? ic('chevron-right', 'ic-xs rk-go') : ''}</${tutup(x)}>`;
-  const pil = x => `<${buka(x)} class="rk-pill ${x.warna || ''}">${ic(x.ikon, 'ic-xs')} ${x.teks}</${tutup(x)}>`;
+  const pil = x => `<${buka(x)} class="rk-pill ${x.warna || ''}">${ic(x.ikon, 'ic-xs')}<span class="rk-pt">${x.teks}</span></${tutup(x)}>`;
   el.innerHTML = `
     <div class="rk-panel"><span class="rk-label">Ringkasan hari ini</span>
       <div class="rk-body"><div class="rk-ring" title="${esc(o.judulCincin || '')}">${cincin}<small>${esc(o.labelCincin)}</small></div>

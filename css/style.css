@@ -787,13 +787,18 @@ button.rk-pill { font: inherit; font-size: 12.5px; font-weight: 600; cursor: poi
   .banner.banner-ringkas { flex-direction: column; gap: 0; padding: 22px 20px; }
   .ringkas { flex-basis: auto; align-self: stretch; order: 0; }
   .rk-panel { display: none; }
-  .rk-pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-top: 14px; }
-  .rk-pills::-webkit-scrollbar { display: none; }
-  .rk-pill { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: #fff; text-decoration: none;
-    background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.14); }
-  .rk-pill.amber { color: #FBD38D; border-color: rgba(246,180,74,.35); background: rgba(246,180,74,.12); }
-  .rk-pill.merah { color: #FECACA; border-color: rgba(248,113,113,.35); background: rgba(248,113,113,.12); }
-  .rk-pill.hijau { color: #BBF7D0; border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.12); }
+  /* ringkasan di HP: satu bilah info selebar tombol di atasnya, dibagi sama besar; warna status di ikon */
+  .rk-pills { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 14px; border-radius: 14px; overflow: hidden;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }
+  .rk-pills .rk-pill { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 44px; padding: 6px 10px;
+    font-size: 13px; font-weight: 600; color: #F4F6EE; text-decoration: none; background: transparent; border: 0; border-radius: 0; }
+  .rk-pill + .rk-pill { border-left: 1px solid rgba(255,255,255,.16); }
+  .rk-pill .rk-pt { line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .rk-pill svg { flex: none; }
+  .rk-pill.amber svg { color: #F6B44A; }
+  .rk-pill.merah svg { color: #FCA5A5; }
+  .rk-pill.hijau svg { color: #86EFAC; }
+  a.rk-pill:active, button.rk-pill:active { background: rgba(255,255,255,.08); }
   .rk-skel { display: none; }
   .banner.banner-ringkas::before { -webkit-mask-image: linear-gradient(to bottom, #000, transparent 85%); mask-image: linear-gradient(to bottom, #000, transparent 85%); }
 }
