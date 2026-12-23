@@ -4,6 +4,8 @@
 const GAS_URL = (window.APP_CONFIG && window.APP_CONFIG.GAS_URL || '').trim();
 const IS_DEMO = !GAS_URL || /GANTI|XXXX/.test(GAS_URL) || !/^https:\/\/script\.google\.com\//.test(GAS_URL);
 const TOKEN_KEY = 'sigma_token';
+// Versi tampilan web. Harus sama dengan VERSI_SIGMA di Kode.gs (dicek saat build).
+const VERSI_WEB = '2026.12.23';
 
 const Sesi = {
   get token() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } },
@@ -26,7 +28,7 @@ function siapkanDemo() {
 // ---------- Cache baca di browser ----------
 // Hanya untuk MENAMPILKAN data lebih cepat. Penyimpanan (nilai, kehadiran, jurnal, dll.) selalu langsung
 // dikirim ke server/Google Sheets seperti biasa — cache ini tidak pernah menyimpan atau mengubah data.
-const AKSI_BACA = new Set(['agenda.data', 'agenda.rekap', 'ttd.saya', 'pengingat.jurnal', 'kelengkapan.data', 'dash.guru', 'dash.kurikulum', 'nilai.lembar', 'hadir.lembar', 'bobot.list', 'rekap.data', 'progress.data',
+const AKSI_BACA = new Set(['agenda.data', 'agenda.rekap', 'ttd.saya', 'pengingat.jurnal', 'kelengkapan.data', 'kapasitas.data', 'kesehatan.data', 'jurnal.absen', 'peringatan.dini', 'dash.guru', 'dash.kurikulum', 'nilai.lembar', 'hadir.lembar', 'bobot.list', 'rekap.data', 'progress.data',
   'laporan.daftar', 'laporan.data', 'laporan.pratinjau', 'jurnal.bulan', 'perwalian.data', 'arsip.cari', 'guru.list', 'pengajuan.list', 'log.list']);
 // Lembar yang diisi guru hanya ditampilkan dari cache bila masih baru (tidak pernah memakai data lama)
 const AKSI_ISIAN = new Set(['nilai.lembar', 'hadir.lembar', 'bobot.list']);
@@ -34,17 +36,18 @@ const AKSI_ISIAN = new Set(['nilai.lembar', 'hadir.lembar', 'bobot.list']);
 const AKSI_SEGARKAN_BELAKANG = new Set(['rekap.data', 'progress.data', 'laporan.daftar', 'laporan.pratinjau', 'jurnal.bulan', 'dash.guru']);
 const CACHE_BARU_MS = 180000, CACHE_BASI_MS = 1800000;
 // Setelah menyimpan, hanya layar yang terpengaruh yang dimuat ulang dari server
-const _N = ['nilai.lembar', 'rekap.data', 'progress.data', 'laporan.daftar', 'laporan.data', 'laporan.pratinjau', 'dash.guru', 'dash.kurikulum', 'perwalian.data', 'arsip.cari'];
+const _N = ['nilai.lembar', 'rekap.data', 'progress.data', 'laporan.daftar', 'laporan.data', 'laporan.pratinjau', 'dash.guru', 'dash.kurikulum', 'perwalian.data', 'arsip.cari', 'peringatan.dini'];
 const TERDAMPAK = {
   'nilai.simpan': _N, 'nilai.remedial': _N, 'nilai.hapus': _N,
-  'hadir.simpan': ['hadir.lembar'].concat(_N.slice(1)),
+  // kehadiran juga mengisi kolom siswa tidak hadir di Jurnal & Agenda Kelas
+  'hadir.simpan': ['hadir.lembar', 'jurnal.absen', 'jurnal.bulan', 'agenda.data'].concat(_N.slice(1)),
   'bobot.simpan': ['bobot.list'].concat(_N.slice(1)),
-  'bobot.final': ['bobot.list', 'rekap.data', 'dash.kurikulum'], 'bobot.ajukan': ['bobot.list', 'pengajuan.list', 'dash.guru', 'dash.kurikulum'],
+  'bobot.final': ['bobot.list', 'rekap.data', 'dash.kurikulum', 'peringatan.dini'], 'bobot.ajukan': ['bobot.list', 'pengajuan.list', 'dash.guru', 'dash.kurikulum'],
   'jurnal.simpan': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum', 'agenda.data', 'agenda.rekap', 'pengingat.jurnal'], 'jurnal.hapus': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum', 'agenda.data', 'agenda.rekap', 'pengingat.jurnal'],
-  'pengingat.catat': ['pengingat.jurnal'],
+  'pengingat.catat': ['pengingat.jurnal'], 'kapasitas.rapikan': ['kapasitas.data'],
   'ttd.simpan': ['ttd.saya', 'agenda.data', 'kelengkapan.data'], 'ttd.hapus': ['ttd.saya', 'agenda.data', 'kelengkapan.data'], 'jurnal.kirim': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum', 'arsip.cari'],
   'rekap.deskripsi': ['rekap.data', 'laporan.data', 'laporan.pratinjau', 'perwalian.data', 'arsip.cari'],
-  'rekap.perbaikan': ['rekap.data', 'laporan.data', 'laporan.pratinjau', 'arsip.cari', 'perwalian.data', 'dash.kurikulum'],
+  'rekap.perbaikan': ['rekap.data', 'laporan.data', 'laporan.pratinjau', 'arsip.cari', 'perwalian.data', 'dash.kurikulum', 'peringatan.dini'],
   // materi baru/ganti nama: hanya layar yang menampilkan nama materi yang dimuat ulang (bukan seluruh cache)
   'materi.tambah': ['nilai.lembar', 'progress.data'],
   'materi.ubah': ['nilai.lembar', 'rekap.data', 'progress.data', 'laporan.daftar', 'laporan.data', 'laporan.pratinjau', 'perwalian.data'],
@@ -137,14 +140,53 @@ function apiSiapkanBanyak(list) {
 //  • NETWORK pada aksi baca — koneksi putus sesaat → dibaca ulang sekali
 // Aksi simpan yang putus di tengah jalan TIDAK dikirim ulang otomatis (agar tidak tersimpan ganda).
 async function apiKirim(action, data = {}, opts = {}) {
-  const baca = AKSI_BACA.has(action) || action === 'boot';
+  const baca = AKSI_BACA.has(action) || action === 'boot', t0 = performance.now();
   for (let coba = 0; ; coba++) {
     const res = await apiKirimSekali(action, data, opts);
     const ulang = !IS_DEMO && ((res.code === 'BUSY' && coba < 2) || (baca && res.code === 'NETWORK' && coba < 1));
-    if (!ulang) return res;
+    if (!ulang) { Perf.catat(action, performance.now() - t0, !res.success && GAGAL_TEKNIS.has(res.code)); return res; }
+    Perf.ulang();
     await new Promise(ok => setTimeout(ok, 1500 * (coba + 1)));
   }
 }
+
+// ---------- Catatan kecepatan (untuk halaman Kesehatan Aplikasi) ----------
+// Lamanya setiap permintaan dicatat di perangkat ini (hanya angka, bukan isi data), lalu dikirim ringkas
+// di latar belakang: saat sudah cukup banyak, setiap ±45 menit, atau saat SIGMA ditutup. Guru tidak menunggu.
+const GAGAL_TEKNIS = new Set(['NETWORK', 'TIMEOUT', 'SERVER', 'BUSY', 'RESPON']);
+const PERF_KEY = 'sigma_perf_v1';
+const Perf = {
+  hariIni() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; },
+  baru() { return { tgl: this.hariIni(), mulai: Date.now(), n: 0, ms: 0, maks: 0, gagal: 0, ulang: 0, jam: {}, aksi: {} }; },
+  ambil() { try { const b = JSON.parse(localStorage.getItem(PERF_KEY) || 'null'); if (b && b.tgl && b.aksi && b.jam) return b; } catch (e) { } return this.baru(); },
+  simpan(b) { try { localStorage.setItem(PERF_KEY, JSON.stringify(b)); } catch (e) { } },
+  catat(action, ms, gagal) {
+    if (IS_DEMO || action === 'perf.catat' || !Sesi.token) return;
+    let b = this.ambil();
+    if (b.tgl !== this.hariIni()) { if (b.n) this.kirim(b); b = this.baru(); }
+    const j = String(new Date().getHours()).padStart(2, '0'), a = b.aksi[action] || (b.aksi[action] = [0, 0, 0, 0]), h = b.jam[j] || (b.jam[j] = [0, 0]);
+    ms = Math.max(0, Math.round(ms));
+    b.n++; b.ms += ms; b.maks = Math.max(b.maks, ms); a[0]++; a[1] += ms; a[2] = Math.max(a[2], ms); h[0]++; h[1] += ms;
+    if (gagal) { b.gagal++; a[3]++; }
+    this.simpan(b);
+    clearTimeout(this._t);
+    if (b.n >= 25 || Date.now() - b.mulai >= 45 * 60000) this._t = setTimeout(() => this.lepas(1), 6000);
+  },
+  ulang() { if (IS_DEMO) return; const b = this.ambil(); b.ulang++; this.simpan(b); },
+  // kirim isi catatan bila paling sedikit `min` permintaan, lalu mulai catatan baru
+  lepas(min, suar) { const b = this.ambil(); if (IS_DEMO || b.n < min) return; this.simpan(this.baru()); this.kirim(b, suar); },
+  kirim(b, suar) {
+    if (!b || !b.n || !Sesi.token || IS_DEMO) return;
+    const body = JSON.stringify({ action: 'perf.catat', token: Sesi.token, data: Object.assign({}, b, { versi: VERSI_WEB, hp: innerWidth < 760 }) });
+    if (suar && navigator.sendBeacon) { try { if (navigator.sendBeacon(GAS_URL, new Blob([body], { type: 'text/plain;charset=utf-8' }))) return; } catch (e) { } }
+    fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, keepalive: true }).catch(() => { });
+  }
+};
+addEventListener('pagehide', () => Perf.lepas(3, true));
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'hidden') return;
+  const b = Perf.ambil(); if (b.n >= 8 || (b.n && Date.now() - b.mulai >= 20 * 60000)) Perf.lepas(1, true);
+});
 async function apiKirimSekali(action, data = {}, opts = {}) {
   const body = { action, token: Sesi.token, data };
   let res;
@@ -166,7 +208,7 @@ async function apiKirimSekali(action, data = {}, opts = {}) {
       clearTimeout(timer);
       const text = await r.text();
       try { res = JSON.parse(text); }
-      catch (e) { res = { success: false, message: 'Server mengirim jawaban yang tidak dikenal. Pastikan URL /exec benar dan sudah di-deploy ulang.' }; }
+      catch (e) { res = { success: false, code: 'RESPON', message: 'Server mengirim jawaban yang tidak dikenal. Pastikan URL /exec benar dan sudah di-deploy ulang.' }; }
     }
   } catch (err) {
     res = { success: false, code: err.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK', message: err.name === 'AbortError' ? 'Server terlalu lama merespons. Coba lagi.' : 'Tidak bisa terhubung ke server. Periksa koneksi internet Anda.' };

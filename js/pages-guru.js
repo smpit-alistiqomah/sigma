@@ -175,9 +175,9 @@ PAGES.beranda = {
         </div>
       </div>
       <div class="card mt"><div class="card-head"><div><h3 class="card-title">Rata-rata Nilai per Kelas</h3><p class="card-sub">Perbandingan capaian nilai rata-rata kelas terhadap batas KKM (${d.kkm})</p></div>
-        <div class="legend-inline"><span><i class="lg-box" style="background:${CH.lime}"></i> Rata-rata Nilai</span><span><i class="lg-dash"></i> KKM (${d.kkm})</span></div></div>
+        <div class="legend-inline"><span><i class="lg-box" style="background:${CH.lime}"></i> Rata-rata Nilai</span><span><i class="lg-dash"></i> KKM (${teksKkm(d.kkm, d.kkm_kelas)})</span></div></div>
         <div class="chart-box lg"><canvas id="ch-kelas"></canvas></div></div>`;
-    barKelas($('#ch-kelas'), d.chart.map(c => 'Kelas ' + c.label), d.chart.map(c => c.rata), d.kkm);
+    barKelas($('#ch-kelas'), d.chart.map(c => 'Kelas ' + c.label), d.chart.map(c => c.rata), d.kkm_kelas && d.kkm_kelas.length === d.chart.length ? d.kkm_kelas : d.kkm);
   }
 };
 
@@ -492,7 +492,8 @@ PAGES.bobot = {
     if (!ctx.alive()) return;
     if (!r.success) { $('#b-list').innerHTML = errorBox(r.message); return; }
     if (!r.data.list.length) { $('#b-list').innerHTML = tanpaPenugasan(); return; }
-    this.ujiCoba = !!r.data.uji_coba;
+    this.ujiCoba = !!r.data.uji_coba; this.mulai = r.data.aturan_baru_mulai || '';
+    if (r.data.bobot_sekolah) $('.banner p', v).innerHTML = `Bobot nilai <b>ditetapkan sekolah</b>, sama untuk semua guru, dan sudah final.`;
     $('#b-list').innerHTML = r.data.list.map((m, i) => `
       <div class="card ${m.terkunci ? 'locked-card' : ''}" data-i="${i}">
         ${m.terkunci ? `<div class="lock-veil"><span class="lock-pill">${ic('lock')} Terkunci — nilai sudah final</span></div>` : ''}
@@ -504,6 +505,7 @@ PAGES.bobot = {
   },
   // Status bobot: Terkunci (nilai sudah final) · Final (dikunci guru) · Dibuka (izin kurikulum) · belum final
   badge(m) {
+    if (m.bobot && m.bobot.sekolah) return `<span class="badge b-success">${ic('lock', 'ic-xs')} Ditetapkan sekolah</span>`;
     if (m.terkunci) return badge('Terkunci', 'b-gray');
     if (m.status_bobot === 'Final') return `<span class="badge b-success">${ic('lock', 'ic-xs')} Final</span>`;
     if (m.status_bobot === 'Dibuka') return `<span class="badge b-warning">${ic('lock-open', 'ic-xs')} Dibuka kurikulum</span>`;
@@ -514,20 +516,30 @@ PAGES.bobot = {
     const nilai = {}; KOMP.forEach(([k]) => nilai[k] = +m.bobot[k] || 0);
     const body = $('[data-body]', card);
     if (body._chart) { try { body._chart.destroy(); } catch (e) { } }
-    const final = m.status_bobot === 'Final', bisaUbah = !m.terkunci && !final;
+    const sekolah = !!m.bobot.sekolah, final = sekolah || m.status_bobot === 'Final', bisaUbah = !m.terkunci && !final;
+    const pola = b => KOMP.map(([k, l]) => `${l} <b>${b[k]}%</b>`).join(' • ');
     const aju = m.pengajuan, menunggu = !!(aju && aju.status === 'Menunggu');
     const catatanKur = aju && aju.catatan_proses ? ` Catatan kurikulum: <i>${esc(aju.catatan_proses)}</i>.` : '';
-    const aksi = m.terkunci ? `<button class="btn btn-outline" disabled>${ic('save', 'ic-sm')} Simpan Bobot</button>`
+    const aksi = sekolah ? '' : m.terkunci ? `<button class="btn btn-outline" disabled>${ic('save', 'ic-sm')} Simpan Bobot</button>`
       : final ? (menunggu ? `<span class="badge b-warning" style="font-size:14px;padding:8px 16px">${ic('hourglass', 'ic-sm')} Menunggu persetujuan kurikulum</span>` : `<button class="btn btn-outline" data-aju>${ic('file-pen-line', 'ic-sm')} Ajukan Perubahan</button>`)
       : `<button class="btn btn-outline" data-save>${ic('save', 'ic-sm')} Simpan Bobot</button><button class="btn btn-dark" data-final>${ic('lock', 'ic-sm')} Finalisasi Bobot</button>`;
-    const catatan = m.terkunci ? ''
+    const catatan = sekolah ? `<div class="note ok" style="grid-column:1/-1">${ic('lock', 'ic-sm')}<span>Bobot ${m.bobot.profil === 'praktik' ? '<b>mapel praktik</b>' : '<b>mapel akademik</b>'} ditetapkan sekolah dan berlaku sama untuk semua guru. Nilai akhir langsung dihitung dengan bobot ini, tanpa perlu finalisasi bobot.</span></div>`
+      : m.terkunci ? ''
       : final ? (menunggu ? `<div class="note info" style="grid-column:1/-1">${ic('info', 'ic-sm')}<span>Pengajuan perubahan dikirim ${tglPendek(aju.tgl_diajukan)}. Alasan: <i>${esc(aju.alasan)}</i></span></div>`
         : aju && aju.status === 'Ditolak' ? `<div class="note danger" style="grid-column:1/-1">${ic('circle-x', 'ic-sm')}<span>Pengajuan perubahan terakhir ditolak kurikulum.${catatanKur}</span></div>`
         : `<div class="note ok" style="grid-column:1/-1">${ic('lock', 'ic-sm')}<span>Bobot sudah final dan dipakai untuk menghitung nilai akhir. Untuk mengubahnya, tekan <b>Ajukan Perubahan</b> dan tunggu izin bagian kurikulum.</span></div>`)
       : m.status_bobot === 'Dibuka' ? `<div class="note warn" style="grid-column:1/-1">${ic('lock-open', 'ic-sm')}<span>Pengajuan perubahan disetujui kurikulum.${catatanKur} Ubah bobot, lalu tekan <b>Finalisasi Bobot</b> lagi.</span></div>`
+      : this.ujiCoba && m.bobot_berikut ? `<div class="note info" style="grid-column:1/-1">${ic('info', 'ic-sm')}<span>Semester ini masa <b>uji coba</b>, bobot Anda tetap dipakai. Mulai <b>${esc(this.mulai)}</b> bobot ditetapkan sekolah untuk ${m.bobot_berikut.profil === 'praktik' ? 'mapel praktik' : 'mapel akademik'}: ${pola(m.bobot_berikut)}. Hasilnya bisa dicoba lewat <b>Pratinjau aturan</b> di Nilai Akhir Rapor.</span></div>`
       : this.ujiCoba ? `<div class="note info" style="grid-column:1/-1">${ic('info', 'ic-sm')}<span>Semester ini masa <b>uji coba</b>: Finalisasi Bobot boleh dicoba dan belum wajib. Mulai semester berikutnya, bobot wajib final sebelum nilai akhir bisa difinalisasi, dan perubahan setelah final harus seizin kurikulum.</span></div>`
       : `<div class="note info" style="grid-column:1/-1">${ic('info', 'ic-sm')}<span>Setelah difinalisasi, bobot terkunci dan perubahan harus seizin kurikulum. Bobot wajib final sebelum nilai akhir bisa difinalisasi.</span></div>`;
     body.style.gridTemplateColumns = window.innerWidth < 900 ? '1fr' : 'minmax(0,1.6fr) minmax(280px,1fr)';
+    if (sekolah) {
+      // Bobot sekolah: hanya ditampilkan (tanpa penggeser), sama untuk semua guru
+      body.innerHTML = `<div><div class="lbl">Bobot ${m.bobot.profil === 'praktik' ? 'mapel praktik' : 'mapel akademik'}</div><div class="bobot-sekolah">${KOMP.map(([k, l, c]) => `<div><span><i class="dot" style="background:${c}"></i>${l}</span><b>${nilai[k]}%</b></div>`).join('')}</div></div>
+        <div class="donut-box"><div class="muted">Proporsi Bobot Nilai</div><div class="donut-wrap"><canvas></canvas><div class="donut-center"><div><b>100%</b><small>Total Bobot</small></div></div></div></div>${catatan}`;
+      body._chart = donut($('canvas', body), KOMP.map(([k]) => nilai[k]), KOMP.map(x => x[2]), KOMP.map(x => x[1]));
+      return;
+    }
     body.innerHTML = `<div>${KOMP.map(([k, l, c]) => `<div class="w-row"><div class="w-row-top"><label><span class="dot" style="background:${c};width:10px;height:10px"></span>${l}</label><input class="w-num" data-k="${k}" type="number" min="0" max="100" value="${nilai[k]}" ${bisaUbah ? '' : 'disabled'}> <span class="muted">%</span></div><input type="range" class="range" data-r="${k}" min="0" max="100" step="5" value="${nilai[k]}" ${bisaUbah ? '' : 'disabled'}></div>`).join('')}</div>
       <div class="donut-box"><div class="muted">Proporsi Bobot Nilai</div><div class="donut-wrap"><canvas></canvas><div class="donut-center"><div><b data-total>100%</b><small>Total Bobot</small></div></div></div>
         <div class="legend">${KOMP.map(([k, l, c]) => `<span><i class="dot" style="background:${c}"></i>${l}</span>`).join('')}</div></div>
@@ -538,7 +550,7 @@ PAGES.bobot = {
       chart.data.datasets[0].data = KOMP.map(([k]) => nilai[k]); chart.update();
       $('[data-total]', body).textContent = total + '%';
       $('[data-total]', body).style.color = total === 100 ? '' : 'var(--danger)';
-      $('[data-status]', body).innerHTML = final ? `<span class="badge b-success" style="font-size:14px;padding:8px 16px">${ic('lock', 'ic-sm')} Final${m.tgl_final_bobot ? ' sejak ' + tglPendek(m.tgl_final_bobot) : ''}</span>`
+      $('[data-status]', body).innerHTML = sekolah ? `<span class="badge b-success" style="font-size:14px;padding:8px 16px">${ic('lock', 'ic-sm')} Ditetapkan sekolah • Total 100%</span>` : final ? `<span class="badge b-success" style="font-size:14px;padding:8px 16px">${ic('lock', 'ic-sm')} Final${m.tgl_final_bobot ? ' sejak ' + tglPendek(m.tgl_final_bobot) : ''}</span>`
         : total === 100 ? `<span class="badge b-success" style="font-size:14px;padding:8px 16px">${ic('circle-check', 'ic-sm')} Total 100% ✓</span>` : `<span class="badge b-danger" style="font-size:14px;padding:8px 16px">${ic('circle-alert', 'ic-sm')} Total ${total}% — harus 100%</span>`;
       $$('[data-save],[data-final]', body).forEach(b => { b.disabled = !bisaUbah || total !== 100; });
     };
@@ -597,7 +609,7 @@ PAGES.perkembangan = {
   },
   async muat(ctx) {
     const st = this.st;
-    $('#pk-badge').textContent = `${namaMapel(st.mapel_id)} • KKM ${kkmMapel(st.mapel_id)}`;
+    $('#pk-badge').textContent = `${namaMapel(st.mapel_id)} • KKM ${kkmMapel(st.mapel_id, st.kelas_id)}`;
     const r = await api('progress.data', { kelas_id: st.kelas_id, mapel_id: st.mapel_id });
     if (!ctx.alive()) return;
     if (!r.success) { $('#pk-body').innerHTML = errorBox(r.message, () => this.muat(ctx)); return; }

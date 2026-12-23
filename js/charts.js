@@ -19,9 +19,17 @@ if (window.Chart) {
       if (!o || o.value === undefined || o.value === null) return;
       const { ctx, chartArea: a } = chart, horizontal = chart.options.indexAxis === 'y';
       const sc = horizontal ? chart.scales.x : chart.scales.y; if (!sc) return;
-      const p = sc.getPixelForValue(o.value);
+      // KKM berbeda per kelas (tingkat berbeda) → garis pendek di atas tiap batang
+      const per = Array.isArray(o.value) && new Set(o.value).size > 1 ? o.value : null;
+      const satu = Array.isArray(o.value) ? o.value[0] : o.value;
       ctx.save(); ctx.strokeStyle = CH.red; ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]); ctx.beginPath();
-      if (horizontal) { ctx.moveTo(p, a.top); ctx.lineTo(p, a.bottom); } else { ctx.moveTo(a.left, p); ctx.lineTo(a.right, p); }
+      if (per && !horizontal && chart.scales.x) {
+        const sx = chart.scales.x, lebar = (a.right - a.left) / Math.max(per.length, 1) * .86;
+        per.forEach((v, i) => { if (v === null || v === undefined) return; const x = sx.getPixelForValue(i), p = sc.getPixelForValue(v); ctx.moveTo(x - lebar / 2, p); ctx.lineTo(x + lebar / 2, p); });
+      } else {
+        const p = sc.getPixelForValue(satu);
+        if (horizontal) { ctx.moveTo(p, a.top); ctx.lineTo(p, a.bottom); } else { ctx.moveTo(a.left, p); ctx.lineTo(a.right, p); }
+      }
       ctx.stroke(); ctx.restore();
     }
   });
@@ -37,7 +45,7 @@ function skalaNilai(min) { return { min: min === undefined ? 0 : min, max: 100, 
 function barKelas(canvas, labels, values, kkm, o = {}) {
   return chartOn(canvas, {
     type: 'bar',
-    data: { labels, datasets: [{ data: values, borderRadius: 8, maxBarThickness: o.thick || 90, backgroundColor: values.map((v, i) => o.highlight === i ? CH.forest : (v !== null && v < kkm ? CH.red : (o.deep ? CH.limeDeep : CH.lime))) }] },
+    data: { labels, datasets: [{ data: values, borderRadius: 8, maxBarThickness: o.thick || 90, backgroundColor: values.map((v, i) => o.highlight === i ? CH.forest : (v !== null && v < (Array.isArray(kkm) ? kkm[i] : kkm) ? CH.red : (o.deep ? CH.limeDeep : CH.lime))) }] },
     options: {
       animation: o.animation === false ? false : undefined,
       scales: { y: skalaNilai(o.min), x: { grid: { display: false }, border: { display: false } } },

@@ -62,6 +62,7 @@ PAGES.dashboard = {
     $('#d-upd').textContent = 'Diperbarui: ' + waktuPendek(d.diperbarui) + ' WIB';
     const hadirTag = k.kehadiran === null ? '' : k.kehadiran >= 95 ? 'Sangat Baik' : k.kehadiran >= 90 ? 'Baik' : 'Perlu Perhatian';
     $('#d-body').innerHTML = `
+      ${peringatanSistemHtml(d)}
       ${d.reset.length || d.baru.length ? `<div class="grid g-2 mb">${d.reset.length ? `<a class="note warn" href="#/guru" style="text-decoration:none">${ic('key-round', 'ic-sm')}<span><b>${d.reset.length} guru meminta reset kata sandi:</b> ${esc(d.reset.map(x => x.nama).join(', '))}. Buka Kelola Guru untuk membuat kata sandi sementara.</span></a>` : ''}${d.baru.length ? `<a class="note ok" href="#/guru" style="text-decoration:none">${ic('user-plus', 'ic-sm')}<span><b>${d.baru.length} pendaftar baru:</b> ${esc(d.baru.map(x => x.nama).join(', '))}. Tinjau dan nonaktifkan bila tidak dikenal.</span></a>` : ''}</div>` : ''}
       <div class="grid g-4">
         ${kpi({ alt: 1, label: 'Guru Aktif', value: k.guru_aktif, icon: 'users', chip: 'chip-lime', tag: 'Aktif', tagClass: 'b-success', href: '#/guru' })}
@@ -88,15 +89,19 @@ PAGES.dashboard = {
         ${(d.tindak_lanjut || []).length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Siswa</th><th>Kelas</th><th>Mata Pelajaran</th><th>Guru</th><th class="n">Nilai Akhir</th><th class="n">Batas</th><th>Kesempatan Terakhir</th></tr></thead><tbody>
           ${d.tindak_lanjut.map(x => { const lewat = x.tenggat && x.tenggat < S.today; return `<tr><td class="b nowrap">${esc(x.nama)}</td><td>${esc(x.kelas)}</td><td>${esc(x.mapel)}</td><td class="muted">${esc(x.guru)}</td><td class="n danger-text b">${fmt(x.nilai_akhir)}</td><td class="n">${x.batas}</td><td>${x.tenggat ? `<span class="${lewat ? 'danger-text b' : ''}">${lewat ? 'Lewat · ' : ''}${tglPendek(x.tenggat)}</span>` : '-'}</td></tr>`; }).join('')}</tbody></table></div>`
           : empty({ icon: 'circle-check', chip: 'chip-mint', title: 'Tidak ada siswa yang belum mengumpulkan tugas perbaikan' })}</div>
+      <div class="card mt" id="d-dini"></div>
       <div class="grid g-2 mt">
-        <div class="card"><div class="card-head"><div><h3 class="card-title">Perbandingan Rata-rata Kelas${st.mapel_id ? ' — ' + esc(namaMapel(st.mapel_id)) : ''}</h3><p class="card-sub">Garis putus-putus menandakan batas KKM (${d.kkm})</p></div></div><div class="chart-box">${d.chart_kelas.length ? '<canvas id="d-ch1"></canvas>' : empty({ icon: 'chart-column', chip: 'chip-gray', title: 'Belum ada data nilai' })}</div></div>
+        <div class="card"><div class="card-head"><div><h3 class="card-title">Perbandingan Rata-rata Kelas${st.mapel_id ? ' — ' + esc(namaMapel(st.mapel_id)) : ''}</h3><p class="card-sub">Garis putus-putus menandakan batas KKM (${teksKkm(d.kkm, d.kkm_kelas)})</p></div></div><div class="chart-box">${d.chart_kelas.length ? '<canvas id="d-ch1"></canvas>' : empty({ icon: 'chart-column', chip: 'chip-gray', title: 'Belum ada data nilai' })}</div></div>
         <div class="card"><div class="card-head"><div><h3 class="card-title">Tren Siswa di Bawah KKM per Bulan</h3><p class="card-sub">${esc(d.ta_label)}</p></div></div><div class="chart-box">${d.tren.length ? '<canvas id="d-ch2"></canvas>' : empty({ icon: 'chart-line', chip: 'chip-gray', title: 'Belum ada data' })}</div></div>
-      </div>`;
-    if (d.chart_kelas.length) barKelas($('#d-ch1'), d.chart_kelas.map(c => c.label), d.chart_kelas.map(c => c.rata), d.kkm, { min: 50 });
+      </div>
+      <div class="card mt" id="d-kkm"></div>`;
+    if (d.chart_kelas.length) barKelas($('#d-ch1'), d.chart_kelas.map(c => c.label), d.chart_kelas.map(c => c.rata), d.kkm_kelas && d.kkm_kelas.length === d.chart_kelas.length ? d.kkm_kelas : d.kkm, { min: 50 });
     if (d.tren.length) lineJumlah($('#d-ch2'), d.tren.map(t => t.label), d.tren.map(t => t.jumlah));
     $$('[data-g]').forEach(b => b.onclick = () => popMenu(b, [{ label: 'Lihat Jurnal Bulan Ini', icon: 'book-open', onClick: () => pantauJurnal(b.dataset.g) }, { label: 'Kelola Akun Guru', icon: 'user-cog', onClick: () => location.hash = '#/guru' }]));
     kelengkapanData($('#d-lengkap'));
     pengingatJurnal($('#d-ingat'));
+    kkmKartu($('#d-kkm'));
+    peringatanDiniKartu($('#d-dini'), { filterKelas: true });
     $('#d-xl').onclick = () => unduhExcel('Status Guru ' + S.today, { 'Status Guru': [['Nama Guru', 'Mapel & Kelas', 'Jurnal Hari Ini', 'Kelengkapan Nilai (%)', 'Bobot Final', 'Status Final', 'Kelas-Mapel Final', 'Laporan Ortu ' + (d.bulan_label || 'Bulan Ini')]].concat(d.status_guru.map(g => [g.nama, g.mapel, g.jurnal, g.kelengkapan, `${g.bobot_n || 0}/${g.bobot_total || 0}`, g.final, `${g.final_n}/${g.final_total}`, `${g.laporan_n || 0}/${g.laporan_total || 0}`])) });
   }
 };
@@ -436,7 +441,7 @@ PAGES.master = {
         <div><div class="card mb" style="padding:8px"><div class="seg light" style="border:0;background:transparent;flex-wrap:wrap" id="m-tabs">${[['kelas', 'Kelas & Wali Kelas'], ['mapel', 'Mapel & KKM'], ['materi', 'Materi / Bab'], ['ta', 'Tahun Ajaran & Hari Libur']].map(t => `<button data-t="${t[0]}">${t[1]}</button>`).join('')}</div></div><div id="m-main"></div></div>
         <aside class="editor-panel" id="m-ed"></aside>
       </div>`;
-    if (window.innerWidth < 1100) $('#m-grid').style.gridTemplateColumns = '1fr';
+    if (window.innerWidth < 1100) $('#m-grid').style.gridTemplateColumns = 'minmax(0, 1fr)';   // minmax: tabel lebar menggulir di dalam kartu, halaman tidak ikut melebar
     $$('#m-tabs button').forEach(b => b.onclick = () => { st.tab = b.dataset.t; st.edit = null; this.gambar(); });
     $('#m-add').onclick = () => { st.edit = {}; this.editor(); $('#m-ed').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     this.gambar();
@@ -459,7 +464,7 @@ PAGES.master = {
     } else if (st.tab === 'mapel') {
       const list = S.boot.mapel;
       h = `<div class="card"><div class="card-head"><div><h3 class="card-title">Mata Pelajaran &amp; KKM</h3><p class="card-sub">KKM dipakai untuk status tuntas dan batas nilai remedial.</p></div></div><div class="table-wrap"><table class="tbl"><thead><tr><th class="n">Urutan</th><th>Mata Pelajaran</th><th class="n">KKM</th><th class="n">Materi</th><th class="n">Aksi</th></tr></thead><tbody>
-        ${list.map(m => `<tr><td class="n muted">${m.urutan}</td><td class="b">${esc(m.nama_mapel)}</td><td class="n"><span class="badge b-lime">${m.kkm}</span></td><td class="n">${S.boot.materi.filter(x => x.mapel_id === m.mapel_id).length}</td><td class="n nowrap">${tombol(m.mapel_id, 'mapel')}</td></tr>`).join('')}</tbody></table></div></div>`;
+        ${list.map(m => `<tr><td class="n muted">${m.urutan}</td><td class="b">${esc(m.nama_mapel)}</td><td class="n">${kkmSelHtml(m)}</td><td class="n">${S.boot.materi.filter(x => x.mapel_id === m.mapel_id).length}</td><td class="n nowrap">${tombol(m.mapel_id, 'mapel')}</td></tr>`).join('')}</tbody></table></div></div>`;
     } else if (st.tab === 'materi') {
       const list = materiMapel(st.fMapel, st.fTingkat).filter(m => !st.fSem || m.semester === st.fSem || !m.semester);
       h = `<div class="card"><div class="card-head"><div><h3 class="card-title">Materi / Bab</h3><p class="card-sub">Dasar grafik kelemahan siswa per materi. Guru juga bisa menambah materi dari halaman Input Nilai. Materi semester aktif tampil paling atas di pilihan guru.</p></div>
@@ -493,7 +498,7 @@ PAGES.master = {
     const baru = !Object.keys(e).length;
     let f = '';
     if (st.tab === 'kelas') f = `<div class="field"><label>Nama Kelas</label><input class="input" id="e1" value="${esc(e.nama_kelas || '')}" placeholder="Contoh: 7A"></div><div class="field"><label>Tingkat</label><select class="select" id="e2">${opts([7, 8, 9], null, null, e.tingkat || 7)}</select></div><div class="field"><label>Wali Kelas</label><select class="select" id="e3">${opts(S.boot.users.filter(u => u.status === 'Aktif').sort((a, b) => a.nama.localeCompare(b.nama)), 'user_id', 'nama', e.wali_user_id, '— Belum ditetapkan —')}</select></div>`;
-    else if (st.tab === 'mapel') f = `<div class="field"><label>Nama Mata Pelajaran</label><input class="input" id="e1" value="${esc(e.nama_mapel || '')}"></div><div class="field"><label>KKM</label><input class="input" id="e2" type="number" min="0" max="100" value="${e.kkm || 75}"></div><div class="field"><label>Urutan Tampil</label><input class="input" id="e3" type="number" min="1" value="${e.urutan || S.boot.mapel.length + 1}"></div>`;
+    else if (st.tab === 'mapel') f = `<div class="field"><label>Nama Mata Pelajaran</label><input class="input" id="e1" value="${esc(e.nama_mapel || '')}"></div><div class="field"><label>KKM</label>${(() => { const k = kkmTiga(e); return k.khusus && !k.sama ? `<div class="note info" style="margin:0"><div>${ic('info', 'ic-sm')}</div><div>Berbeda per tingkat (kelas 7: <b>${k[7]}</b> · kelas 8: <b>${k[8]}</b> · kelas 9: <b>${k[9]}</b>). Ubah lewat <b>Dashboard Kurikulum → KKM per Tingkat</b>.</div></div><input type="hidden" id="e2" value="${esc(String(e.kkm || 75))}">` : `<input class="input" id="e2" type="number" min="0" max="100" value="${k[7]}">`; })()}</div><div class="field"><label>Urutan Tampil</label><input class="input" id="e3" type="number" min="1" value="${e.urutan || S.boot.mapel.length + 1}"></div>`;
     else if (st.tab === 'materi') f = `<div class="field"><label>Mata Pelajaran</label><select class="select" id="e1">${opts(S.boot.mapel, 'mapel_id', 'nama_mapel', e.mapel_id || st.fMapel)}</select></div><div class="form-grid fg-2"><div class="field"><label>Tingkat</label><select class="select" id="e2">${opts([7, 8, 9], null, null, e.tingkat || st.fTingkat)}</select></div><div class="field"><label>Urutan</label><input class="input" id="e3" type="number" min="1" value="${e.urutan || materiMapel(st.fMapel, st.fTingkat).length + 1}"></div></div><div class="field"><label>Semester</label><select class="select" id="e4">${opts(['Ganjil', 'Genap'], null, null, e.semester || (S.boot.ta_aktif || {}).semester)}</select></div><div class="field"><label>Nama Materi / Bab</label><input class="input" id="e5" value="${esc(e.nama_materi || '')}"></div>`;
     else f = `<div class="field"><label>Tahun Ajaran</label><input class="input" id="e1" value="${esc(e.tahun_ajaran || '')}" placeholder="2026/2027"></div><div class="field"><label>Semester</label><select class="select" id="e2">${opts(['Ganjil', 'Genap'], null, null, e.semester || 'Ganjil')}</select></div>
       <div class="form-grid fg-2"><div class="field"><label>Tanggal Mulai</label><input class="input" type="date" id="e3" value="${e.tgl_mulai || ''}"></div><div class="field"><label>Tanggal Selesai</label><input class="input" type="date" id="e4" value="${e.tgl_selesai || ''}"></div></div>
@@ -625,6 +630,7 @@ function skalakanKop(box) {
   box.style.height = Math.ceil(isi.offsetHeight * k) + 'px';
 }
 
+
 PAGES.pengaturan = {
   title: 'Pengaturan Sekolah',
   async render(v, p, ctx) {
@@ -667,6 +673,7 @@ PAGES.pengaturan = {
           <div class="form-grid"><div class="field"><label>Alamat aplikasi (GitHub Pages)</label><input class="input" data-k="app_url" value="${esc(s.app_url)}" placeholder="https://namaanda.github.io/sigma-istiqomah/"></div>
             <button class="btn btn-outline" id="pg-tes" style="justify-self:start">${ic('mail', 'ic-sm')} Kirim Email Uji ke ${esc(S.user.email)}</button></div></div>
       </div>
+      ${aturanBaruHtml(s, ta)}
       <div class="save-bar"><span class="muted flex">${ic('circle-check', 'ic-sm')} <span id="pg-stat">Semua perubahan tersimpan.</span></span><div class="flex"><button class="btn btn-outline" id="pg-batal">Batal</button><button class="btn btn-primary" id="pg-ok">${ic('save', 'ic-sm')} Simpan Pengaturan</button></div></div>`;
     let ubah = false;
     App.guard = () => ubah ? 'Pengaturan belum disimpan.' : null;
@@ -681,6 +688,7 @@ PAGES.pengaturan = {
     if (window.ResizeObserver) { const ro = new ResizeObserver(() => { const b = $('#pg-kop .kop-skala'); if (b) skalakanKop(b); else ro.disconnect(); }); ro.observe($('#pg-kop')); }
     $$('[data-k]').forEach(i => i.addEventListener('input', () => { s[i.dataset.k] = i.value; tanda(); kop(); }));
     const hj = $('[data-k="hijriah"]'); if (hj) hj.addEventListener('change', () => { $('#pg-hijri').textContent = tglHijriah(S.today, hj.value).replace(' · ', '') || '—'; });
+    pasangAturanBaru(s, tanda);
     $$('#pg-hari .chip').forEach(c => c.onclick = () => { const n = +c.dataset.h; hari.has(n) ? hari.delete(n) : hari.add(n); c.classList.toggle('on', hari.has(n)); tanda(); });
     $$('input[name=rem]').forEach(r => r.onchange = () => { s.aturan_remedial = r.value; $$('.radio-card').forEach(c => { const x = $('input[name=rem]', c); if (x) c.classList.toggle('on', x.checked); }); tanda(); });
     $('#pg-file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { s.logo_data = await kecilkanGambar(f); kop(); tanda(); } catch (er) { toast(er.message, 'error'); } };
@@ -689,7 +697,7 @@ PAGES.pengaturan = {
     $('#pg-tes').onclick = async e => { const b = e.currentTarget; setBusy(b, true, 'Mengirim…'); const r = await api('email.tes', {}); setBusy(b, false); toast(IS_DEMO ? 'Mode demo: email tidak benar-benar dikirim.' : r.message, r.success ? 'success' : 'error'); };
     $('#pg-ok').onclick = async e => {
       const b = e.currentTarget; setBusy(b, true, 'Menyimpan…');
-      const data = {}; ['nama_sekolah', 'alamat', 'telepon', 'email_sekolah', 'nama_kepsek', 'nip_kepsek', 'kota_ttd', 'kop_baris1', 'kop_baris2', 'kop_baris3', 'jam_pengingat', 'jam_pelajaran', 'app_url', 'aturan_remedial', 'logo_data', 'batas_rapor_7', 'batas_rapor_8', 'batas_rapor_9', 'hijriah', 'aturan_hadir'].forEach(k => data[k] = s[k]);
+      const data = {}; ['nama_sekolah', 'alamat', 'telepon', 'email_sekolah', 'nama_kepsek', 'nip_kepsek', 'kota_ttd', 'kop_baris1', 'kop_baris2', 'kop_baris3', 'jam_pengingat', 'jam_pelajaran', 'app_url', 'aturan_remedial', 'logo_data', 'batas_rapor_7', 'batas_rapor_8', 'batas_rapor_9', 'hijriah', 'aturan_hadir', 'aturan_baru_mulai', 'bobot_akademik', 'bobot_praktik', 'mapel_praktik'].forEach(k => data[k] = s[k]);
       data.hari_sekolah = Array.from(hari).sort().join(',');
       const r = await api('pengaturan.simpan', data);
       setBusy(b, false); toast(r.message, r.success ? 'success' : 'error');
@@ -698,6 +706,41 @@ PAGES.pengaturan = {
     kop();
   }
 };
+
+// ---------------------------------------------------------------- 7. ATURAN PENILAIAN BARU (bobot sekolah + perbaikan bertingkat)
+const POLA_PRAKTIK = /pjok|penjas|jasmani|olah ?raga|seni|prakarya/i;
+function pilihanSemester(ta) {
+  const th = ta ? +String(ta.tahun_ajaran).slice(0, 4) : new Date().getFullYear(), out = [];
+  for (let y = th; y <= th + 1; y++) ['Ganjil', 'Genap'].forEach(sm => out.push(`${y}/${y + 1} ${sm}`));
+  return out;
+}
+function praktikAktif(s, m) { const v = String(s.mapel_praktik || ''); return v === '-' ? false : v ? v.split(',').includes(m.mapel_id) : POLA_PRAKTIK.test(m.nama_mapel); }
+function aturanBaruHtml(s, ta) {
+  const sem = pilihanSemester(ta); if (s.aturan_baru_mulai && !sem.includes(s.aturan_baru_mulai)) sem.unshift(s.aturan_baru_mulai);
+  const baris = (k, label) => { const v = String(s[k] || '').split(','); return `<div class="field"><label>${label}</label><div class="ab-bobot" data-bobot="${k}">${KOMP.map(([kk, l], i) => `<div><span>${l === 'Ulangan Harian' ? 'UH' : l}</span><input class="input" type="number" min="0" max="100" step="1" inputmode="numeric" value="${esc(v[i] || '0')}" aria-label="${l} ${label}"></div>`).join('')}<div class="ab-total"><span>Total</span><b data-total></b></div></div></div>`; };
+  return `<div class="card mt" id="pg-aturan"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-lime">${ic('scale')}</span><div><h3 class="card-title">7. Aturan Penilaian Baru</h3><p class="card-sub">Bobot nilai ditetapkan sekolah (seragam untuk semua guru) dan tugas perbaikan bertingkat.</p></div></div></div>
+    <div class="grid g-2" style="gap:28px;align-items:start"><div class="form-grid">
+      <div class="field"><label>Mulai berlaku</label><select class="select" data-k="aturan_baru_mulai">${opts([{ v: '', l: 'Tidak dipakai (aturan lama)' }].concat(sem.map(x => ({ v: x, l: 'Semester ' + x.split(' ')[1] + ' ' + x.split(' ')[0] }))), 'v', 'l', s.aturan_baru_mulai || '')}</select><span class="hint">Semester sebelumnya tetap memakai aturan lama. Selama masa uji coba, guru bisa melihat hasilnya lewat <b>Pratinjau aturan</b> di Nilai Akhir Rapor tanpa mengubah nilai.</span></div>
+      ${baris('bobot_akademik', 'Bobot mapel akademik (%)')}
+      ${baris('bobot_praktik', 'Bobot mapel praktik (%)')}</div>
+      <div class="form-grid"><div class="field"><label>Mapel praktik</label><div class="chips" id="pg-praktik">${(S.boot.mapel || []).map(m => `<button type="button" class="chip ${praktikAktif(s, m) ? 'on' : ''}" data-m="${m.mapel_id}">${esc(m.nama_mapel)}</button>`).join('')}</div><span class="hint" id="pg-praktik-h">${s.mapel_praktik ? 'Mapel yang dipilih memakai bobot praktik; lainnya memakai bobot akademik.' : 'Dipilih otomatis dari nama mapel (PJOK, Seni Budaya, Prakarya). Ketuk untuk mengubah.'}</span></div>
+        <div class="note info">${ic('info', 'ic-sm')}<span>Saat aturan ini berlaku: guru tidak lagi mengatur atau memfinalisasi bobot. Nilai rapor hasil tugas perbaikan tetap tepat di batas bawah. Bila nilai perbaikan ≥ KKM ditandai <b>tuntas setelah perbaikan</b>, bila di bawah KKM ditandai <b>pendampingan lanjutan</b>. Predikatnya paling tinggi C dan deskripsinya mengikuti capaian sebenarnya. Tidak ada peringkat siswa.</span></div></div></div></div>`;
+}
+function pasangAturanBaru(s, tanda) {
+  $$('#pg-aturan [data-bobot]').forEach(box => {
+    const k = box.dataset.bobot, inps = $$('input', box);
+    const segar = () => { const a = inps.map(i => Math.max(0, Math.min(100, Math.round(+i.value || 0)))), t = a.reduce((x, y) => x + y, 0); const el = $('[data-total]', box); el.textContent = t + '%'; el.classList.toggle('danger-text', t !== 100); return a; };
+    inps.forEach(i => i.addEventListener('input', () => { s[k] = segar().join(','); tanda(); }));
+    segar();
+  });
+  $$('#pg-praktik .chip').forEach(c => c.onclick = () => {
+    c.classList.toggle('on');
+    const on = $$('#pg-praktik .chip.on').map(x => x.dataset.m);
+    s.mapel_praktik = on.length ? on.join(',') : '-';
+    $('#pg-praktik-h').textContent = 'Mapel yang dipilih memakai bobot praktik; lainnya memakai bobot akademik.'; tanda();
+  });
+  const mulai = $('#pg-aturan [data-k="aturan_baru_mulai"]'); if (mulai) mulai.addEventListener('change', () => { s.aturan_baru_mulai = mulai.value; tanda(); });
+}
 
 // ---------------------------------------------------------------- PERGANTIAN SEMESTER (kurikulum)
 // Cek kesiapan semester aktif, lalu pindah ke semester berikutnya dengan satu tombol.

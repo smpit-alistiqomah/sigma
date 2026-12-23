@@ -11,7 +11,16 @@ const kelasById = id => (S.boot.kelas || []).find(k => k.kelas_id === id);
 const mapelById = id => (S.boot.mapel || []).find(m => m.mapel_id === id);
 const namaKelas = id => (kelasById(id) || {}).nama_kelas || '-';
 const namaMapel = id => (mapelById(id) || {}).nama_mapel || '-';
-const kkmMapel = id => Number((mapelById(id) || {}).kkm) || 75;
+// KKM sesuai tingkat kelas (kkm_7/8/9) bila diatur, selain itu KKM bawaan mapel
+const kkmMapel = (id, kelasId) => {
+  const m = mapelById(id) || {}, k = kelasId ? kelasById(kelasId) : null, t = k ? m['kkm_' + Number(k.tingkat)] : '';
+  return t !== '' && t !== undefined && t !== null && !isNaN(+t) ? +t : (Number(m.kkm) || 75);
+};
+// Teks KKM untuk legenda grafik: "75" atau "75–78"
+const teksKkm = (kkm, perKelas) => { const v = (perKelas && perKelas.length ? perKelas : [kkm]).filter(x => x !== null && x !== undefined); const a = Math.min(...v), b = Math.max(...v); return a === b ? String(a) : `${a}–${b}`; };
+// Versi server ≠ versi web → pembaruan baru terpasang sebagian. Hanya dinilai dari data awal yang baru diambil dari server.
+let BOOT_DARI_SERVER = false;
+const versiBeda = () => !IS_DEMO && BOOT_DARI_SERVER && !!S.boot && S.boot.versi_server !== VERSI_WEB;
 const taLabel = ta => ta ? `Semester ${ta.semester} ${ta.tahun_ajaran}` : '-';
 const siswaKelas = id => (S.boot.siswa || []).filter(s => s.kelas_id === id && s.status === 'Aktif').sort((a, b) => a.nama.localeCompare(b.nama));
 // Kartu "Saring data" yang dilipat di HP: ketuk untuk membuka/menutup
@@ -68,7 +77,7 @@ const MENU = [
   { group: 'Akademik', items: [{ r: 'bobot', label: 'Atur Bobot Nilai', icon: 'sliders-horizontal' }, { r: 'perkembangan', label: 'Perkembangan Siswa', icon: 'trending-up' }, { r: 'laporan', label: 'Laporan Siswa', icon: 'chart-column' }, { r: 'nilai-akhir', label: 'Nilai Akhir Rapor', icon: 'award' }, { r: 'perwalian', label: 'Rekap Perwalian', icon: 'users', wali: true }, { r: 'arsip', label: 'Riwayat & Arsip', icon: 'archive' }] },
   { group: 'Data Sekolah', admin: true, items: [{ r: 'guru', label: 'Kelola Guru', icon: 'user-cog' }, { r: 'siswa', label: 'Data Siswa', icon: 'graduation-cap' }, { r: 'master', label: 'Data Master', icon: 'database' }, { r: 'semester', label: 'Pergantian Semester', icon: 'calendar-sync' }] },
   { group: 'Pemantauan', admin: true, items: [{ r: 'pengajuan', label: 'Pengajuan Nilai', icon: 'file-pen-line', count: 'pengajuan' }, { r: 'log', label: 'Jejak Audit', icon: 'history' }] },
-  { group: 'Pengaturan', admin: true, items: [{ r: 'pengaturan', label: 'Pengaturan Sekolah', icon: 'settings' }] },
+  { group: 'Pengaturan', admin: true, items: [{ r: 'pengaturan', label: 'Pengaturan Sekolah', icon: 'settings' }, { r: 'kesehatan', label: 'Kesehatan Aplikasi', icon: 'gauge' }] },
   { group: 'Akun', items: [{ r: 'profil', label: 'Profil Saya', icon: 'user' }] }
 ];
 function bolehRute(r) {
@@ -98,6 +107,7 @@ const App = {
         // tampilkan langsung dari data tersimpan, lalu perbarui diam-diam dari server
         const hari = hariIniWIB(); if (hari) lama.today = hari;
         this.masuk(lama);
+        BOOT_DARI_SERVER = false;
         this.segarkanBoot();
         return;
       }
@@ -109,6 +119,7 @@ const App = {
     Auth.tampil(location.hash.indexOf('daftar') >= 0 ? 'daftar' : 'login');
   },
   masuk(boot, msg) {
+    BOOT_DARI_SERVER = true;
     S.boot = boot; S.user = boot.user; S.today = boot.today;
     simpanBoot(boot);
     $('#boot').hidden = true; $('#auth-root').hidden = true; $('#auth-root').innerHTML = ''; $('#app').hidden = false;
@@ -126,7 +137,8 @@ const App = {
     const r = await api('boot', {}, { silentAuth: true });
     if (!r.success) { if (r.code === 'AUTH') { hapusBoot(); this.sesiBerakhir(r.message); } return; }
     const beda = JSON.stringify(S.boot) !== JSON.stringify(r.data);
-    simpanBoot(r.data);
+    simpanBoot(r.data); BOOT_DARI_SERVER = true;
+    if (!beda && versiBeda() && this.rute === 'dashboard' && !this.disentuh) { this.route(true); return; }
     if (!beda || !S.user) return;
     S.boot = r.data; S.user = r.data.user; S.today = r.data.today;
     this.renderSidebar(); this.renderTopbar(); this.renderBottom();
@@ -185,7 +197,7 @@ const App = {
   },
   async muatUlang() {
     const r = await api('boot');
-    if (r.success) { S.boot = r.data; S.user = r.data.user; S.today = r.data.today; simpanBoot(r.data); this.renderSidebar(); this.renderTopbar(); this.renderBottom(); }
+    if (r.success) { S.boot = r.data; S.user = r.data.user; S.today = r.data.today; simpanBoot(r.data); BOOT_DARI_SERVER = true; this.renderSidebar(); this.renderTopbar(); this.renderBottom(); }
     return r;
   },
   sesiBerakhir(msg) {
