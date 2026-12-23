@@ -958,6 +958,20 @@ button.rk-pill { font: inherit; font-size: 12.5px; font-weight: 600; cursor: poi
   .tbl.ag-tbl td.ag-ttd { grid-column: 3; grid-row: 1 / span 3; width: auto; align-self: center; }
   .tbl.ag-tbl td.ag-ttd img { height: 30px; max-width: 80px; }
   .ag-isi { margin: 6px 0 0; display: inline-flex; }
+  /* rekap kurikulum di HP: satu kartu per kelas (kelas · wali · Buka / bar / angka) */
+  .tbl.ag-rekap thead { display: none; }
+  .tbl.ag-rekap, .tbl.ag-rekap tbody { display: block; width: 100%; }
+  .tbl.ag-rekap tr { display: grid; grid-template-columns: 34px max-content minmax(0, 1fr) auto; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); align-items: center; }
+  .tbl.ag-rekap td { display: block; padding: 0; border: 0; background: none !important; min-width: 0; }
+  .tbl.ag-rekap td:nth-child(1) { grid-column: 1; grid-row: 1 / span 3; align-self: start; font-size: 16px; }
+  .tbl.ag-rekap td:nth-child(2) { grid-column: 2 / 4; grid-row: 1; font-weight: 600; }
+  .tbl.ag-rekap td:nth-child(6) { grid-column: 4; grid-row: 1; }
+  .tbl.ag-rekap td:nth-child(5) { grid-column: 2 / 5; grid-row: 2; }
+  .tbl.ag-rekap td:nth-child(3), .tbl.ag-rekap td:nth-child(4) { grid-row: 3; text-align: left; font-size: 12.5px; color: var(--text-2); }
+  .tbl.ag-rekap td:nth-child(3) { grid-column: 2; }
+  .tbl.ag-rekap td:nth-child(4) { grid-column: 3 / 5; }
+  .tbl.ag-rekap td:nth-child(3)::after { content: ' jam terisi'; }
+  .tbl.ag-rekap td:nth-child(4)::after { content: ' belum diisi'; }
 }
 
 /* ---------- Pengingat jurnal via WhatsApp (Dashboard Kurikulum) ---------- */
