@@ -78,11 +78,11 @@ PAGES.dashboard = {
       <div class="card mt" id="d-ingat"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-amber">${ic('message-circle')}</span><div><h3 class="card-title">Guru Belum Mengisi Jurnal</h3><p class="card-sub">Memuat jadwal yang belum diisi…</p></div></div></div>${skelBlock(120)}</div>
       <div class="card mt"><div class="card-head"><div><h3 class="card-title">Status Guru</h3><p class="card-sub">Pemantauan jurnal harian, kelengkapan nilai rapor, dan laporan orang tua bulan ini</p></div><button class="btn btn-outline btn-sm" id="d-xl">${ic('download', 'ic-sm')} Unduh Rekap</button></div>
         ${d.status_guru.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Nama Guru</th><th>Mata Pelajaran</th><th>Jurnal Hari Ini</th><th style="min-width:200px">Kelengkapan Nilai</th><th title="Mapel yang bobot nilainya sudah difinalisasi guru">Bobot Nilai</th><th>Status Final</th><th style="min-width:170px" title="Siswa yang sudah menerima laporan perkembangan lewat WhatsApp bulan ini, dari seluruh siswa yang diajar">Laporan Ortu ${esc(d.bulan_label || '')}</th><th class="n">Aksi</th></tr></thead><tbody>
-        ${d.status_guru.map(g => `<tr><td><div class="person">${avatar(g.nama, 'sm')}<b>${esc(g.nama)}</b></div></td><td class="muted" style="font-size:13px;max-width:320px">${esc(g.mapel)}</td><td>${g.jurnal === '-' ? '<span class="muted">Tidak ada jadwal</span>' : badge(g.jurnal)}</td>
-          <td><div class="bar-row"><div class="bar ${g.kelengkapan >= 90 ? 'green' : g.kelengkapan >= 60 ? 'amber' : 'red'}"><i style="width:${g.kelengkapan}%"></i></div><b style="font-size:13px;width:38px">${g.kelengkapan}%</b></div></td>
-          <td class="nowrap">${g.bobot_total ? `${badge(g.bobot_n >= g.bobot_total ? 'Final' : g.bobot_n ? 'Sebagian' : 'Belum', g.bobot_n >= g.bobot_total ? 'b-success' : g.bobot_n ? 'b-warning' : 'b-gray')} <span class="muted" style="font-size:12px">${g.bobot_n}/${g.bobot_total}</span>` : '<span class="muted">—</span>'}</td>
-          <td>${badge(g.final === 'Tuntas' ? 'Tuntas' : g.final === 'Proses' ? 'Proses' : 'Belum', g.final === 'Tuntas' ? 'b-success' : g.final === 'Proses' ? 'b-warning' : 'b-gray')} <span class="muted" style="font-size:12px">${g.final_n}/${g.final_total}</span></td>
-          <td>${g.laporan_total ? (() => { const pl = Math.round(g.laporan_n / g.laporan_total * 100); return `<div class="bar-row"><div class="bar ${pl >= 100 ? 'green' : pl >= 50 ? 'amber' : 'red'}"><i style="width:${pl}%"></i></div><b style="font-size:13px;white-space:nowrap">${g.laporan_n}/${g.laporan_total}</b></div>`; })() : '<span class="muted">—</span>'}</td>
+        ${d.status_guru.map(g => `<tr><td class="sg-nama"><div class="person">${avatar(g.nama, 'sm')}<b>${esc(g.nama)}</b></div></td><td class="sg-mapel">${mapelKelasHtml(g)}</td><td class="nowrap">${g.jurnal === '-' ? '<span class="muted sg-kecil">Tidak ada jadwal</span>' : badge(g.jurnal)}</td>
+          <td><div class="bar-row"><div class="bar ${g.kelengkapan >= 90 ? 'green' : g.kelengkapan >= 60 ? 'amber' : 'red'}"><i style="width:${g.kelengkapan}%"></i></div><b class="sg-angka">${g.kelengkapan}%</b></div></td>
+          <td>${g.bobot_total ? statSel(g.bobot_n >= g.bobot_total ? 'Final' : g.bobot_n ? 'Sebagian' : 'Belum', g.bobot_n >= g.bobot_total ? 'b-success' : g.bobot_n ? 'b-warning' : 'b-gray', g.bobot_n, g.bobot_total) : '<span class="muted">—</span>'}</td>
+          <td>${statSel(g.final === 'Tuntas' ? 'Tuntas' : g.final === 'Proses' ? 'Proses' : 'Belum', g.final === 'Tuntas' ? 'b-success' : g.final === 'Proses' ? 'b-warning' : 'b-gray', g.final_n, g.final_total)}</td>
+          <td>${g.laporan_total ? (() => { const pl = Math.round(g.laporan_n / g.laporan_total * 100); return `<div class="bar-row"><div class="bar ${pl >= 100 ? 'green' : pl >= 50 ? 'amber' : 'red'}"><i style="width:${pl}%"></i></div><b class="sg-angka">${g.laporan_n}/${g.laporan_total}</b></div>`; })() : '<span class="muted">—</span>'}</td>
           <td class="n"><button class="btn btn-ghost btn-icon sm" data-g="${g.user_id}" aria-label="Aksi">${ic('ellipsis-vertical', 'ic-sm')}</button></td></tr>`).join('')}</tbody></table></div>`
         : empty({ icon: 'users', title: 'Belum ada guru dengan penugasan', text: 'Guru mengisi mapel & kelas saat mendaftar.' })}</div>
       <div class="card mt"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-rose">${ic('clipboard-x')}</span><div><h3 class="card-title">Tindak Lanjut Tugas Perbaikan</h3><p class="card-sub">Siswa yang ditandai tidak mengumpulkan tugas perbaikan; nilai rapornya tetap nilai asli sampai tugas dikumpulkan</p></div></div></div>
@@ -105,6 +105,18 @@ PAGES.dashboard = {
     $('#d-xl').onclick = () => unduhExcel('Status Guru ' + S.today, { 'Status Guru': [['Nama Guru', 'Mapel & Kelas', 'Jurnal Hari Ini', 'Kelengkapan Nilai (%)', 'Bobot Final', 'Status Final', 'Kelas-Mapel Final', 'Laporan Ortu ' + (d.bulan_label || 'Bulan Ini')]].concat(d.status_guru.map(g => [g.nama, g.mapel, g.jurnal, g.kelengkapan, `${g.bobot_n || 0}/${g.bobot_total || 0}`, g.final, `${g.final_n}/${g.final_total}`, `${g.laporan_n || 0}/${g.laporan_total || 0}`])) });
   }
 };
+// Status Guru: mapel ringkas (nama mapel + kelas), daftar lengkap kelas ada di tooltip
+function mapelKelasHtml(g) {
+  if (!Array.isArray(g.mapel_kelas)) return `<span class="muted sg-kecil">${esc(g.mapel)}</span>`;
+  if (!g.mapel_kelas.length) return '<span class="muted">—</span>';
+  return g.mapel_kelas.map(x => {
+    const t = x.tingkat || [], n = x.kelas.length, tk = t.length > 1 ? t.slice(0, -1).join(', ') + ' dan ' + t[t.length - 1] : t.join('');
+    const ket = n <= 2 ? x.kelas.join(', ') : `${n} kelas${tk ? ' · tingkat ' + tk : ''}`;
+    return `<div class="mk" title="${esc(x.mapel + ': ' + x.kelas.join(', '))}"><b>${esc(x.mapel)}</b><span>${esc(ket)}</span></div>`;
+  }).join('');
+}
+// Lencana status + jumlah dalam satu baris (mis. "Belum 0/16")
+function statSel(label, cls, n, total) { return `<div class="stat-sel">${badge(label, cls)}<span>${n}/${total}</span></div>`; }
 // Kartu pengingat jurnal lewat WhatsApp: jadwal hari ini yang jamnya sudah selesai + tunggakan bulan ini.
 // "Kirim WA" membuka WhatsApp dengan pesan terisi; kurikulum tinggal menekan Kirim. Catatan "sudah diingatkan"
 // tampil seketika lalu disimpan ke server di latar belakang.
@@ -639,7 +651,7 @@ PAGES.pengaturan = {
     v.innerHTML = `
       <section class="banner"><div><span class="banner-chip">${ic('sliders-horizontal', 'ic-sm')} Konfigurasi Sistem</span><h1>Pengaturan Sekolah</h1><p>Kelola identitas institusi, kop surat resmi, data kepala sekolah, pengingat jurnal, dan kebijakan nilai remedial.</p></div>
         <div class="banner-box" style="display:flex;gap:12px;align-items:center;text-align:left">${ic('badge-check')}<div><small>Tahun Ajaran Aktif</small><b style="font-size:16px">${esc(ta ? ta.tahun_ajaran + ' — ' + ta.semester : '-')}</b></div></div></section>
-      <div class="grid g-main" style="align-items:start">
+      <div class="grid g-main pg-kolom">
         <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-lime">${ic('school')}</span><div><h3 class="card-title">1. Identitas Sekolah</h3><p class="card-sub">Informasi dasar sekolah yang tampil pada sistem dan dokumen resmi.</p></div></div></div>
           <div class="form-grid fg-2"><div class="field span-all"><label>Nama Sekolah</label><input class="input" data-k="nama_sekolah" value="${esc(s.nama_sekolah)}"></div>
             <div class="field span-all"><label>Alamat Lengkap</label><textarea class="textarea" data-k="alamat" style="min-height:76px">${esc(s.alamat)}</textarea><span class="hint">Tekan Enter untuk memecah alamat menjadi dua baris di kop surat.</span></div>
@@ -651,16 +663,20 @@ PAGES.pengaturan = {
             <div class="note">${ic('info', 'ic-sm')} Ruang kosong untuk tanda tangan basah disediakan otomatis pada laporan, rapor, dan jurnal bulanan.</div></div></div>
       </div>
       <div class="card mt"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-mint">${ic('file-text')}</span><div><h3 class="card-title">2. Kop &amp; Logo</h3><p class="card-sub">Unggah logo resmi dan atur teks kop surat dengan pratinjau langsung.</p></div></div></div>
-        <div class="grid g-2" style="gap:28px"><div class="form-grid"><div class="field"><label>Logo Sekolah</label><label class="drop" id="pg-drop"><input type="file" accept="image/png,image/jpeg,image/webp" hidden id="pg-file"><div id="pg-logo"></div><b>Klik untuk unggah logo</b><small>PNG atau JPG (rasio 1:1 disarankan). Gambar diperkecil otomatis.</small></label>${s.logo_data ? '<button class="link-danger" id="pg-hapus-logo" style="justify-self:start">Hapus logo</button>' : ''}</div>
+        <div class="grid g-2 kop-kolom" style="gap:28px"><div class="form-grid" style="align-content:start">
           <div class="field"><label>Nama Yayasan (di atas nama sekolah)</label><input class="input" data-k="kop_baris1" value="${esc(s.kop_baris1)}" placeholder="YAYASAN MASJID AL-ISTIQOMAH"></div>
           <div class="field"><label>Baris keterangan 1</label><input class="input" data-k="kop_baris2" value="${esc(s.kop_baris2)}" placeholder="Izin Operasional Nomor : …"></div>
           <div class="field"><label>Baris keterangan 2</label><input class="input" data-k="kop_baris3" value="${esc(s.kop_baris3 || '')}" placeholder="Nomor Pokok Sekolah Nasional (NPSN): …"><span class="hint">Nama sekolah dan alamat diambil dari bagian 1. Kosongkan baris yang tidak dipakai.</span></div></div>
-          <div><div class="flex between" style="margin-bottom:8px"><span class="lbl">Pratinjau Langsung Kop Surat</span><span class="badge b-lime"><span class="dot green"></span> Live Preview</span></div><div class="kop-preview" id="pg-kop"></div></div></div></div>
-      <div class="grid g-2 mt" style="align-items:start">
+          <div class="form-grid" style="align-content:start"><div><div class="flex between" style="margin-bottom:8px"><span class="lbl">Pratinjau Langsung Kop Surat</span><span class="badge b-lime"><span class="dot green"></span> Live Preview</span></div><div class="kop-preview" id="pg-kop"></div></div>
+          <div class="field"><label>Logo Sekolah</label><label class="drop drop-kecil" id="pg-drop"><input type="file" accept="image/png,image/jpeg,image/webp" hidden id="pg-file"><div id="pg-logo"></div><div><b>Klik untuk unggah logo</b><small>PNG atau JPG (rasio 1:1 disarankan). Gambar diperkecil otomatis.</small></div></label>${s.logo_data ? '<button class="link-danger" id="pg-hapus-logo" style="justify-self:start">Hapus logo</button>' : ''}</div></div></div></div>
+      <div class="grid g-2 mt pg-kolom"><div class="pg-tumpuk">
         <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-amber">${ic('clock')}</span><div><h3 class="card-title">4. Pengingat Jurnal</h3><p class="card-sub">Jadwal email otomatis untuk guru yang belum mengisi jurnal.</p></div></div></div>
           <div class="form-grid"><div class="field"><label>Jam Pengingat (WIB)</label><select class="select" data-k="jam_pengingat">${opts(Array.from({ length: 17 }, (_, i) => ({ v: String(i + 5), l: String(i + 5).padStart(2, '0') + '.00' })), 'v', 'l', s.jam_pengingat)}</select><span class="hint">Email dikirim antara pukul tersebut hingga 1 jam sesudahnya bila jurnal belum diisi.</span></div>
             <div class="field"><label>Hari Sekolah Aktif</label><div class="chips" id="pg-hari">${[[1, 'Senin'], [2, 'Selasa'], [3, 'Rabu'], [4, 'Kamis'], [5, 'Jumat'], [6, 'Sabtu'], [7, 'Minggu']].map(([n, l]) => `<button type="button" class="chip ${hari.has(n) ? 'on' : ''}" data-h="${n}">${l}</button>`).join('')}</div></div>
             <div class="field"><label>Jam Pelajaran</label><input class="input" data-k="jam_pelajaran" value="${esc(s.jam_pelajaran)}"><span class="hint">Format: 07:30-08:10,08:10-08:50,… (jam ke-1, ke-2, dst.)</span></div></div></div>
+        <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-gray">${ic('globe')}</span><div><h3 class="card-title">6. Alamat Aplikasi &amp; Email</h3><p class="card-sub">Dipakai untuk tombol di email pengingat dan notifikasi.</p></div></div></div>
+          <div class="form-grid"><div class="field"><label>Alamat aplikasi (GitHub Pages)</label><input class="input" data-k="app_url" value="${esc(s.app_url)}" placeholder="https://namaanda.github.io/sigma-istiqomah/"></div>
+            <button class="btn btn-outline" id="pg-tes" style="justify-self:start">${ic('mail', 'ic-sm')} Kirim Email Uji ke ${esc(S.user.email)}</button></div></div></div>
         <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-rose">${ic('list-x')}</span><div><h3 class="card-title">5. Aturan Remedial</h3><p class="card-sub">Kebijakan nilai setelah remedial, batas bawah nilai rapor, dan perhitungan kehadiran.</p></div></div></div>
           <label class="radio-card ${s.aturan_remedial !== 'PENUH' ? 'on' : ''}"><input type="radio" name="rem" value="KKM" ${s.aturan_remedial !== 'PENUH' ? 'checked' : ''}><div><b>Nilai maksimal = KKM</b><small>Nilai siswa setelah remedial dibatasi maksimal sebesar KKM mata pelajaran (misal: 75).</small></div></label>
           <label class="radio-card ${s.aturan_remedial === 'PENUH' ? 'on' : ''}"><input type="radio" name="rem" value="PENUH"><div><b>Nilai penuh sesuai hasil remedial</b><small>Nilai yang dipakai adalah nilai tertinggi antara nilai awal dan nilai remedial.</small></div></label>
@@ -669,9 +685,7 @@ PAGES.pengaturan = {
             <span class="hint">Siswa yang nilai akhirnya di bawah batas wajib mengerjakan tugas perbaikan; setelah nilainya diisi guru, nilai rapornya menjadi batas ini. Bila guru menandai "Tidak mengumpulkan" (TM), nilai rapornya tetap nilai akhir. Kosongkan bila tidak ada batas.</span></div>
           <div class="field" style="margin-top:18px"><label>Persentase kehadiran (komponen nilai Kehadiran)</label><select class="select" data-k="aturan_hadir">${opts([{ v: 'alpa', l: 'Hanya Alpa yang mengurangi — Hadir ÷ (Hadir + Alpa)' }, { v: 'kecuali_sakit', l: 'Sakit tidak mengurangi — Hadir ÷ (Hadir + Izin + Alpa)' }, { v: 'semua', l: 'Sakit, Izin, dan Alpa mengurangi — Hadir ÷ semua pertemuan' }], 'v', 'l', s.aturan_hadir || 'alpa')}</select>
             <span class="hint">Berlaku untuk nilai yang belum difinalisasi. Nilai yang sudah final tidak berubah.</span></div>
-          <div class="card-head sep" style="margin-top:26px"><div class="card-titlebox"><span class="chipic chip-gray">${ic('globe')}</span><div><h3 class="card-title">6. Alamat Aplikasi &amp; Email</h3><p class="card-sub">Dipakai untuk tombol di email pengingat dan notifikasi.</p></div></div></div>
-          <div class="form-grid"><div class="field"><label>Alamat aplikasi (GitHub Pages)</label><input class="input" data-k="app_url" value="${esc(s.app_url)}" placeholder="https://namaanda.github.io/sigma-istiqomah/"></div>
-            <button class="btn btn-outline" id="pg-tes" style="justify-self:start">${ic('mail', 'ic-sm')} Kirim Email Uji ke ${esc(S.user.email)}</button></div></div>
+</div>
       </div>
       ${aturanBaruHtml(s, ta)}
       <div class="save-bar"><span class="muted flex">${ic('circle-check', 'ic-sm')} <span id="pg-stat">Semua perubahan tersimpan.</span></span><div class="flex"><button class="btn btn-outline" id="pg-batal">Batal</button><button class="btn btn-primary" id="pg-ok">${ic('save', 'ic-sm')} Simpan Pengaturan</button></div></div>`;

@@ -711,17 +711,17 @@ PAGES.perwalian = {
           ${kpi({ label: 'Tuntas Semua Mapel', value: k.tuntas_semua, icon: 'circle-check', chip: 'chip-mint' })}${kpi({ label: 'Perlu Perhatian (>1 Mapel)', value: k.perhatian, icon: 'triangle-alert', chip: 'chip-rose', valueClass: k.perhatian ? 'danger-text' : '' })}
         </div>
         <div class="card mb" id="pw-dini"></div>
-        <div class="grid g-main" style="align-items:start">
+        <div class="grid g-main pw-grid">
           <div class="card"><div class="card-head"><div><h3 class="card-title">Matriks Nilai Akhir / Sementara</h3><p class="card-sub">Nilai seluruh mata pelajaran di kelas ${esc(d.kelas.nama_kelas)}</p></div><div class="legend-inline"><span><i class="lg-box" style="background:#FEE2E2;border:1px solid #FCA5A5"></i> Di Bawah KKM</span><span><i class="lg-box" style="border:1px solid var(--border)"></i> Tuntas</span><span>* sementara</span></div></div>
             ${d.mapel.length ? `<div class="table-wrap" style="max-height:640px;overflow:auto"><table class="tbl"><thead><tr><th>No</th><th>Nama Siswa</th>${d.mapel.map(m => `<th class="n">${esc(m.nama)}</th>`).join('')}<th class="n">Rata-rata</th></tr></thead><tbody>
               ${d.rows.map((r, i) => `<tr><td class="muted">${i + 1}</td><td class="nowrap b">${esc(r.nama)}</td>${d.mapel.map(m => { const x = r.nilai[m.mapel_id]; return `<td class="n ${x.v !== null && x.v < m.kkm ? 'cell-danger' : ''}">${fmt(x.v)}${x.v !== null && !x.final ? '<sup class="muted">*</sup>' : ''}</td>`; }).join('')}<td class="n b">${fmt(r.rata)}</td></tr>`).join('')}</tbody>
               <tfoot><tr><td></td><td>Rata-rata Kelas</td>${d.rata_mapel.map(x => `<td class="n">${fmt(x)}</td>`).join('')}<td class="n">${fmt(k.rata)}</td></tr></tfoot></table></div>` : empty({ icon: 'book', title: 'Belum ada mapel/penilaian di kelas ini' })}</div>
-          <div style="display:grid;gap:22px;min-width:0"><div class="card"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-amber">${ic('triangle-alert')}</span><div><h3 class="card-title">Siswa Perlu Perhatian</h3><p class="card-sub">Nilai di bawah KKM di lebih dari 1 mata pelajaran</p></div></div></div>
+          <div class="pw-samping"><div class="card"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-amber">${ic('triangle-alert')}</span><div><h3 class="card-title">Siswa Perlu Perhatian</h3><p class="card-sub">Nilai di bawah KKM di lebih dari 1 mata pelajaran</p></div></div></div>
             ${d.perhatian.length ? d.perhatian.map(s => `<div class="card-flat card" style="padding:16px;margin-bottom:12px"><div class="flex between"><b style="font-size:15px">${esc(s.nama)}</b>${badge(s.bawah.length + ' Mapel', s.bawah.length > 2 ? 'b-danger' : 'b-warning')}</div><div class="muted" style="font-size:13px;margin:2px 0 8px">Rata-rata: ${fmt(s.rata)}</div><div class="flex flex-wrap" style="gap:6px">${s.bawah.map(x => badge(`${x.mapel}: ${x.v}`, 'b-danger')).join('')}</div></div>`).join('')
-            : empty({ icon: 'smile', chip: 'chip-mint', title: 'Tidak ada siswa yang perlu perhatian khusus' })}</div>
+            : empty({ icon: 'smile', chip: 'chip-mint', title: 'Tidak ada siswa yang perlu perhatian khusus', kecil: 1 })}</div>
           <div class="card" id="pw-tl"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-rose">${ic('clipboard-x')}</span><div><h3 class="card-title">Belum Mengumpulkan Tugas Perbaikan</h3><p class="card-sub">Nilai rapor tetap nilai asli sampai tugas dikumpulkan</p></div></div></div>
             ${(d.tindak_lanjut || []).length ? d.tindak_lanjut.map((x, i) => { const lewat = x.tenggat && x.tenggat < S.today; return `<div class="card-flat card" style="padding:14px 16px;margin-bottom:10px"><div class="flex between" style="gap:8px"><b style="font-size:15px">${esc(x.nama)}</b>${badge(x.mapel, 'b-gray')}</div><div class="muted" style="font-size:13px;margin-top:4px">Nilai akhir ${fmt(x.nilai_akhir)} · batas rapor ${x.batas}${x.guru ? ' · ' + esc(x.guru) : ''}</div><div class="flex between flex-wrap" style="margin-top:8px;gap:8px"><span style="font-size:12.5px" class="${lewat && !x.final ? 'danger-text' : 'muted'}">${x.final ? 'Sudah difinalisasi' : x.tenggat ? (lewat ? 'Tenggat lewat ' : 'Kesempatan terakhir s.d. ') + tglPendek(x.tenggat) : ''}</span>${x.wa_ortu && !x.final ? `<button class="btn btn-outline btn-sm" data-pw-wa="${i}">${ic('message-circle', 'ic-xs')} Hubungi ortu</button>` : ''}</div></div>`; }).join('')
-            : empty({ icon: 'circle-check', chip: 'chip-mint', title: 'Tidak ada siswa yang belum mengumpulkan tugas perbaikan' })}</div></div>
+            : empty({ icon: 'circle-check', chip: 'chip-mint', title: 'Tidak ada siswa yang belum mengumpulkan tugas perbaikan', kecil: 1 })}</div></div>
         </div>`;
       $$('[data-pw-wa]').forEach(b => b.onclick = () => {
         const x = d.tindak_lanjut[+b.dataset.pwWa];
@@ -828,7 +828,7 @@ PAGES.profil = {
     const peran = isAdmin() ? 'Admin Kurikulum' : 'Guru';
     v.innerHTML = `
       <section class="banner"><div><h1>Profil Saya</h1><p>Kelola identitas, mata pelajaran yang diampu, jadwal mengajar, dan keamanan akun Anda.</p></div><div class="banner-box"><small>Tahun Ajaran</small><b>${esc(ta ? ta.tahun_ajaran + ' • ' + ta.semester : '-')}</b></div></section>
-      <div class="grid" style="grid-template-columns:minmax(280px,.85fr) minmax(0,1.6fr);align-items:start" id="pf-grid">
+      <div class="grid" style="grid-template-columns:minmax(280px,.85fr) minmax(0,1.6fr)" id="pf-grid">
         <div class="stack">
           <div class="card"><div style="text-align:center;padding-bottom:20px;border-bottom:1px solid var(--border);margin-bottom:20px"><div class="avatar lg ${avClass(u.nama)}" style="margin:0 auto 12px;width:84px;height:84px;font-size:28px;border-radius:50%;border:3px solid var(--lime-bright)">${esc(initials(u.nama))}</div>
             <div style="font-size:19px;font-weight:700">${esc(u.nama)}</div><div class="muted" style="font-size:13.5px">${peran}${isWali() ? ' • Wali Kelas ' + esc(u.wali_kelas.map(namaKelas).join(', ')) : ''}</div><div style="margin-top:10px">${badge('Aktif Mengajar', 'b-lime')}</div></div>
@@ -842,7 +842,6 @@ PAGES.profil = {
               <div class="field"><label>Kata Sandi Baru</label><input class="input" type="password" id="pw-baru" placeholder="Minimal 8 karakter" autocomplete="new-password"></div>
               <div class="field"><label>Konfirmasi Kata Sandi Baru</label><input class="input" type="password" id="pw-konf" placeholder="Ulangi kata sandi baru" autocomplete="new-password"></div>
               <button class="btn btn-primary btn-block" id="pw-simpan">Simpan Perubahan</button></div></div>
-          <div class="card" id="pf-ttd"></div>
         </div>
         <div class="stack">
           <div class="card"><div class="card-head sep"><div class="card-titlebox"><span class="chipic chip-lime">${ic('graduation-cap')}</span><div><h3 class="card-title">Mapel &amp; Kelas yang Diampu</h3><p class="card-sub">Klik chip untuk memilih atau mengubah mata pelajaran dan kelas</p></div></div><span id="pf-stat">${badge('Tersimpan', 'b-success')}</span></div>
@@ -851,15 +850,27 @@ PAGES.profil = {
           <div class="card"><div class="card-head"><div class="card-titlebox"><span class="chipic chip-blue">${ic('calendar-days')}</span><div><h3 class="card-title">Jadwal Mengajar</h3><p class="card-sub">Jadwal mingguan aktif — dipakai untuk pengingat jurnal otomatis</p></div></div></div>
             <div id="pf-jadwal"></div>
             <div class="flex flex-wrap" style="justify-content:flex-end;border-top:1px solid var(--border);margin-top:18px;padding-top:18px;gap:10px"><button class="btn btn-primary" id="pf-sj">${ic('save', 'ic-sm')} Simpan Mapel, Kelas &amp; Jadwal</button></div></div>
+          <div class="card" id="pf-ttd"></div>
         </div>
       </div>`;
     if (window.innerWidth < 1100) $('#pf-grid').style.gridTemplateColumns = '1fr';
-    TtdKartu.pasang($('#pf-ttd'), ctx);
+    // Kartu Tanda Tangan ditaruh di kolom yang lebih pendek agar kedua kolom seimbang (jadwal tiap guru beda panjang)
+    const seimbangkan = () => {
+      const g = $('#pf-grid'), ttd = $('#pf-ttd'); if (!g || !ttd || g.style.gridTemplateColumns === '1fr') return;
+      g.classList.add('pf-ukur');   // ukur tinggi asli kartu (tanpa direntangkan)
+      const [kiri, kanan] = g.children, tinggi = el => [...el.children].filter(x => x !== ttd).reduce((n, x) => n + x.offsetHeight + 20, 0);
+      const hk = tinggi(kiri), hn = tinggi(kanan), t = ttd.offsetHeight + 20;
+      g.classList.remove('pf-ukur');
+      const tujuan = Math.abs(hk + t - hn) <= Math.abs(hn + t - hk) ? kiri : kanan;
+      if (ttd.parentNode !== tujuan) tujuan.appendChild(ttd);
+    };
+    TtdKartu.pasang($('#pf-ttd'), ctx).then(seimbangkan);
     const jst = { jadwal: st.jadwal, kelas: [], mapel: [], jp: S.boot.jam_pelajaran };
     const segarJ = () => { jst.kelas = S.boot.kelas.filter(k => st.kelas.includes(k.kelas_id)).sort(urutKelas); jst.mapel = S.boot.mapel.filter(m => st.mapel.includes(m.mapel_id)); };
     const tandaUbah = () => { st.ubah = true; $('#pf-stat').innerHTML = badge('Belum disimpan', 'b-warning'); };
     segarJ();
     const ed = editorJadwal($('#pf-jadwal'), jst, tandaUbah);
+    seimbangkan();
     const chip = (host, key) => $$('.chip', host).forEach(c => c.onclick = () => { const a = st[key], id = c.dataset.id; a.includes(id) ? a.splice(a.indexOf(id), 1) : a.push(id); c.classList.toggle('on', a.includes(id)); jst.jadwal = st.jadwal = st.jadwal.filter(j => (!j.kelas_id || st.kelas.includes(j.kelas_id)) && (!j.mapel_id || st.mapel.includes(j.mapel_id))); segarJ(); ed.gambar(); tandaUbah(); });
     chip($('#pf-mapel'), 'mapel'); chip($('#pf-kelas'), 'kelas');
     $('#pf-simpan').onclick = async e => { const b = e.currentTarget; setBusy(b, true); const r = await api('profil.simpan', { nama: $('#pf-nama').value, no_wa: $('#pf-wa').value, nip: $('#pf-nip').value }); setBusy(b, false); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { await App.muatUlang(); } };

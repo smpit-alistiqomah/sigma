@@ -2223,10 +2223,17 @@ function jalankanPengingat_(tgl) {
 //  PENGAJUAN, LOG — serta DISPATCHER API
 // =====================================================================
 
-function labelMapelKelas_(uid, ta_id) {
+// [{ mapel, kelas: ['7 AL FATIH', …], tingkat: ['7', '8'] }] per mapel yang diampu guru
+function daftarMapelKelas_(uid, ta_id) {
   var g = {};
   penugasanUser_(uid, ta_id).forEach(function (p) { (g[p.mapel_id] = g[p.mapel_id] || []).push(by_('Kelas', 'kelas_id', p.kelas_id)); });
-  return Object.keys(g).map(function (m) { return namaMapel_(m) + ' (' + g[m].filter(Boolean).sort(urutKelas_).map(function (k) { return k.nama_kelas; }).join(', ') + ')'; }).join('; ');
+  return Object.keys(g).map(function (m) {
+    var ks = g[m].filter(Boolean).sort(urutKelas_);
+    return { mapel: namaMapel_(m), kelas: ks.map(function (k) { return k.nama_kelas; }), tingkat: uniq_(ks.map(function (k) { return String(k.tingkat || ''); }).filter(Boolean)) };
+  });
+}
+function labelMapelKelas_(uid, ta_id) {
+  return daftarMapelKelas_(uid, ta_id).map(function (x) { return x.mapel + ' (' + x.kelas.join(', ') + ')'; }).join('; ');
 }
 
 function apiDashKurikulum_(ctx, d) {
@@ -2272,7 +2279,7 @@ function apiDashKurikulum_(ctx, d) {
     var st = sekolah ? statusJadwal_(u.user_id, tgl, ta.ta_id) : [], list = perUser[u.user_id];
     var nf = list.filter(function (x) { return x.final; }).length;
     return {
-      user_id: u.user_id, nama: u.nama, mapel: labelMapelKelas_(u.user_id, ta.ta_id),
+      user_id: u.user_id, nama: u.nama, mapel: labelMapelKelas_(u.user_id, ta.ta_id), mapel_kelas: daftarMapelKelas_(u.user_id, ta.ta_id),
       jurnal: st.length ? (st.every(function (x) { return x.sudah; }) ? 'Sudah' : 'Belum') : '-',
       kelengkapan: Math.round(avg_(list.map(function (x) { return x.kelengkapan; })) || 0),
       final: nf === list.length ? 'Tuntas' : nf ? 'Proses' : 'Belum', final_n: nf, final_total: list.length,

@@ -57,7 +57,7 @@ function kpi(o) {
   return o.href ? `<a class="kpi" href="${o.href}">${inner}</a>` : `<div class="kpi">${inner}</div>`;
 }
 function empty(o) {
-  return `<div class="empty"><div class="chipic ${o.chip || 'chip-lime'}">${ic(o.icon || 'inbox', 'ic-lg')}</div><h4>${esc(o.title)}</h4>${o.text ? `<p>${o.text}</p>` : ''}${o.action || ''}</div>`;
+  return `<div class="empty${o.kecil ? ' kecil' : ''}"><div class="chipic ${o.chip || 'chip-lime'}">${ic(o.icon || 'inbox', 'ic-lg')}</div><h4>${esc(o.title)}</h4>${o.text ? `<p>${o.text}</p>` : ''}${o.action || ''}</div>`;
 }
 function skelKpis(n = 4) { return `<div class="grid g-4">${Array.from({ length: n }, () => '<div class="skel skel-kpi"></div>').join('')}</div>`; }
 function skelBlock(h = 260) { return `<div class="skel skel-block" style="height:${h}px"></div>`; }
