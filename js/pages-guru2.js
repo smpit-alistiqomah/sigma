@@ -70,7 +70,7 @@ PAGES.laporan = {
         <textarea class="textarea" id="lp-cat" placeholder="Tuliskan catatan perkembangan, apresiasi, atau saran untuk orang tua…" maxlength="1500" ${st.daftar.bisa_tulis ? '' : 'disabled'}></textarea>
         <div class="cat-oto" id="lp-oto"></div>
         <div class="sugg"><span class="muted" style="font-size:13px">Saran Kalimat:</span>
-          <button data-sg="naik" style="background:var(--chip-lime);color:#7E4A09">+ Peningkatan Konsisten</button><button data-sg="aktif" style="background:var(--chip-blue);color:#1D4ED8">+ Aktif &amp; Santun</button><button data-sg="damping" style="background:var(--chip-amber);color:#B45309">+ Perlu Pendampingan</button><button data-sg="desk" style="background:var(--surface-2);color:var(--text)">+ Deskripsi Capaian</button></div></div>
+          <button data-sg="naik" style="background:var(--chip-lime);color:#7E4A09">+ Peningkatan Konsisten</button><button data-sg="aktif" style="background:var(--chip-blue);color:#2A5966">+ Aktif &amp; Santun</button><button data-sg="damping" style="background:var(--chip-amber);color:#94600A">+ Perlu Pendampingan</button><button data-sg="desk" style="background:var(--surface-2);color:var(--text)">+ Deskripsi Capaian</button></div></div>
       <div class="card"><div class="flex between flex-wrap" style="gap:12px"><div class="flex">${ic('file-text')}<span class="muted">Format:</span><b>A4 Portrait (Siap Cetak)</b></div><span id="lp-res"></span></div>
         <div class="flex flex-wrap mt" style="gap:12px"><button class="btn btn-primary btn-lg" id="lp-pdf" ${st.daftar.bisa_tulis ? '' : 'disabled'}>${ic('file-down')} Buat Laporan PDF</button><button class="btn btn-outline btn-lg" id="lp-print">${ic('printer')} Cetak</button>
         <button class="btn btn-wa btn-lg" id="lp-wa" ${info.wa_ok && st.daftar.bisa_tulis ? '' : 'disabled'} title="${info.wa_ok ? '' : 'Nomor WA orang tua belum diisi'}">${ic('message-circle')} Kirim WA</button></div>
@@ -455,8 +455,8 @@ PAGES.jurnal = {
     const f = this.f = { grup_id: '', tanggal: tgl, mapel_id: p.get('mapel') && mapelList.some(m => m.mapel_id === p.get('mapel')) ? p.get('mapel') : (mapelList[0] || {}).mapel_id, kelas_ids: p.get('kelas') ? [p.get('kelas')] : [], jam_kelas: p.get('kelas') && p.get('jam') ? { [p.get('kelas')]: daftarJam(p.get('jam')) } : {}, materi: '', materi_id: '', metode: '', tujuan: '', kegiatan: '', tidak_hadir: '', kendala: '', tindak_lanjut: '' };
     const st = this.st = { tab: 'isi', bulan: tgl.slice(0, 7), rekap: null, pairs, ctx, ubah: false };
     v.innerHTML = `
-      <div class="page-head"><div><div class="crumb">Tahun Ajaran ${esc(ta ? ta.tahun_ajaran : '-')} &nbsp;·&nbsp; Semester ${esc(ta ? ta.semester : '-')}</div><h1 class="page-title">Jurnal Mengajar</h1><p class="page-sub">Catat pelaksanaan pembelajaran harian dan pantau rekapitulasi bulanan Anda.</p></div>
-        <div class="tabs-box" id="j-tabs"><button data-t="isi" class="on">Isi Jurnal</button><button data-t="riwayat">Riwayat &amp; Rekap Bulanan</button></div></div>
+      <div class="page-head"><div><h1 class="page-title">Jurnal Mengajar</h1><p class="page-sub">Catat pelaksanaan pembelajaran harian dan pantau rekapitulasi bulanan Anda.</p></div>
+        <div class="head-actions"><span class="head-info">${ic('calendar', 'ic-sm')}<small>Semester</small><b>${esc(ta ? ta.semester + ' ' + ta.tahun_ajaran : '-')}</b></span><div class="tabs-box" id="j-tabs"><button data-t="isi" class="on">Isi Jurnal</button><button data-t="riwayat">Riwayat &amp; Rekap Bulanan</button></div></div></div>
       <div id="j-body"></div>`;
     if (!pairs.length) { $('#j-body').innerHTML = tanpaPenugasan(); return; }
     App.guard = () => st.ubah ? 'Jurnal yang sedang diisi belum disimpan.' : null;
@@ -712,7 +712,7 @@ PAGES.perwalian = {
         </div>
         <div class="card mb" id="pw-dini"></div>
         <div class="grid g-main pw-grid">
-          <div class="card"><div class="card-head"><div><h3 class="card-title">Matriks Nilai Akhir / Sementara</h3><p class="card-sub">Nilai seluruh mata pelajaran di kelas ${esc(d.kelas.nama_kelas)}</p></div><div class="legend-inline"><span><i class="lg-box" style="background:#FEE2E2;border:1px solid #FCA5A5"></i> Di Bawah KKM</span><span><i class="lg-box" style="border:1px solid var(--border)"></i> Tuntas</span><span>* sementara</span></div></div>
+          <div class="card"><div class="card-head"><div><h3 class="card-title">Matriks Nilai Akhir / Sementara</h3><p class="card-sub">Nilai seluruh mata pelajaran di kelas ${esc(d.kelas.nama_kelas)}</p></div><div class="legend-inline"><span><i class="lg-box" style="background:#F6E4DC;border:1px solid #E5B6A4"></i> Di Bawah KKM</span><span><i class="lg-box" style="border:1px solid var(--border)"></i> Tuntas</span><span>* sementara</span></div></div>
             ${d.mapel.length ? `<div class="table-wrap" style="max-height:640px;overflow:auto"><table class="tbl"><thead><tr><th>No</th><th>Nama Siswa</th>${d.mapel.map(m => `<th class="n">${esc(m.nama)}</th>`).join('')}<th class="n">Rata-rata</th></tr></thead><tbody>
               ${d.rows.map((r, i) => `<tr><td class="muted">${i + 1}</td><td class="nowrap b">${esc(r.nama)}</td>${d.mapel.map(m => { const x = r.nilai[m.mapel_id]; return `<td class="n ${x.v !== null && x.v < m.kkm ? 'cell-danger' : ''}">${fmt(x.v)}${x.v !== null && !x.final ? '<sup class="muted">*</sup>' : ''}</td>`; }).join('')}<td class="n b">${fmt(r.rata)}</td></tr>`).join('')}</tbody>
               <tfoot><tr><td></td><td>Rata-rata Kelas</td>${d.rata_mapel.map(x => `<td class="n">${fmt(x)}</td>`).join('')}<td class="n">${fmt(k.rata)}</td></tr></tfoot></table></div>` : empty({ icon: 'book', title: 'Belum ada mapel/penilaian di kelas ini' })}</div>
@@ -827,10 +827,10 @@ PAGES.profil = {
     App.guard = () => st.ubah ? 'Perubahan mapel, kelas, atau jadwal belum disimpan.' : null;
     const peran = isAdmin() ? 'Admin Kurikulum' : 'Guru';
     v.innerHTML = `
-      <section class="banner"><div><h1>Profil Saya</h1><p>Kelola identitas, mata pelajaran yang diampu, jadwal mengajar, dan keamanan akun Anda.</p></div><div class="banner-box"><small>Tahun Ajaran</small><b>${esc(ta ? ta.tahun_ajaran + ' • ' + ta.semester : '-')}</b></div></section>
+      <section class="banner"><div><h1>Profil Saya</h1><p>Kelola identitas, mata pelajaran yang diampu, jadwal mengajar, dan keamanan akun Anda.</p></div><div class="banner-box">${ic('calendar', 'ic-sm')}<small>Semester</small><b>${esc(ta ? ta.semester + ' ' + ta.tahun_ajaran : '-')}</b></div></section>
       <div class="grid" style="grid-template-columns:minmax(280px,.85fr) minmax(0,1.6fr)" id="pf-grid">
         <div class="stack">
-          <div class="card"><div style="text-align:center;padding-bottom:20px;border-bottom:1px solid var(--border);margin-bottom:20px"><div class="avatar lg ${avClass(u.nama)}" style="margin:0 auto 12px;width:84px;height:84px;font-size:28px;border-radius:50%;border:3px solid var(--lime-bright)">${esc(initials(u.nama))}</div>
+          <div class="card"><div style="text-align:center;padding-bottom:20px;border-bottom:1px solid var(--border);margin-bottom:20px"><div class="pf-foto" id="pf-foto"></div><div class="pf-foto-aksi"><label class="btn btn-outline btn-sm" for="pf-file">${ic('camera', 'ic-sm')} <span id="pf-foto-lbl">Unggah foto</span></label><input type="file" id="pf-file" accept="image/jpeg,image/png,image/webp" hidden><button class="btn btn-ghost btn-sm" id="pf-foto-hapus" hidden>${ic('trash-2', 'ic-sm')} Hapus</button></div><p class="pf-foto-ket">Tidak wajib. Tanpa foto, inisial nama yang tampil.</p>
             <div style="font-size:19px;font-weight:700">${esc(u.nama)}</div><div class="muted" style="font-size:13.5px">${peran}${isWali() ? ' • Wali Kelas ' + esc(u.wali_kelas.map(namaKelas).join(', ')) : ''}</div><div style="margin-top:10px">${badge('Aktif Mengajar', 'b-lime')}</div></div>
             <div class="form-grid"><div class="field"><label>Nama Lengkap &amp; Gelar</label><input class="input" id="pf-nama" value="${esc(u.nama)}"></div>
               <div class="field"><label>Email</label><input class="input" value="${esc(u.email)}" readonly></div>
@@ -873,6 +873,34 @@ PAGES.profil = {
     seimbangkan();
     const chip = (host, key) => $$('.chip', host).forEach(c => c.onclick = () => { const a = st[key], id = c.dataset.id; a.includes(id) ? a.splice(a.indexOf(id), 1) : a.push(id); c.classList.toggle('on', a.includes(id)); jst.jadwal = st.jadwal = st.jadwal.filter(j => (!j.kelas_id || st.kelas.includes(j.kelas_id)) && (!j.mapel_id || st.mapel.includes(j.mapel_id))); segarJ(); ed.gambar(); tandaUbah(); });
     chip($('#pf-mapel'), 'mapel'); chip($('#pf-kelas'), 'kelas');
+    // Foto profil: tampil langsung, disimpan di server, pojok kanan atas ikut berubah
+    const pfFoto = { gambar: '' };
+    const gambarFoto = () => {
+      const el = $('#pf-foto'), src = pfFoto.gambar || fotoKecil(u.user_id);
+      el.innerHTML = src ? `<img src="${esc(src)}" alt="Foto profil ${esc(u.nama)}">` : esc(initials(u.nama));
+      $('#pf-foto-lbl').textContent = src ? 'Ganti foto' : 'Unggah foto';
+      $('#pf-foto-hapus').hidden = !src;
+    };
+    gambarFoto();
+    api('foto.saya', {}).then(r => { if (r.success && r.data.gambar && $('#pf-foto')) { pfFoto.gambar = r.data.gambar; gambarFoto(); } });
+    $('#pf-file').onchange = async e => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      let hasil;
+      try { hasil = await FotoProfil.olah(f); } catch (err) { toast(err.message, 'error'); return; }
+      const lama = pfFoto.gambar, el = $('#pf-foto');
+      pfFoto.gambar = hasil.gambar; gambarFoto(); el.classList.add('memuat');
+      const r = await api('foto.simpan', hasil);
+      el.classList.remove('memuat');
+      if (r.success) { FotoProfil.pasangLokal(u.user_id, hasil.kecil); toast(r.message, 'success'); }
+      else { pfFoto.gambar = lama; gambarFoto(); toast(r.message, 'error'); }
+    };
+    $('#pf-foto-hapus').onclick = async () => {
+      if (!(await confirmDialog({ title: 'Hapus foto profil?', text: 'Foto dihapus dan inisial nama Anda kembali tampil. Anda bisa mengunggah foto baru kapan saja.', ok: 'Hapus Foto', okCls: 'btn-danger', icon: 'image-off', chip: 'chip-rose' }))) return;
+      const r = await api('foto.hapus', {});
+      toast(r.message, r.success ? 'success' : 'error');
+      if (r.success) { pfFoto.gambar = ''; FotoProfil.pasangLokal(u.user_id, ''); gambarFoto(); }
+    };
     $('#pf-simpan').onclick = async e => { const b = e.currentTarget; setBusy(b, true); const r = await api('profil.simpan', { nama: $('#pf-nama').value, no_wa: $('#pf-wa').value, nip: $('#pf-nip').value }); setBusy(b, false); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { await App.muatUlang(); } };
     $('#pf-sj').onclick = async e => {
       if (!st.mapel.length || !st.kelas.length) { toast('Pilih minimal satu mapel dan satu kelas.', 'warning'); return; }

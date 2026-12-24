@@ -1,7 +1,7 @@
 // =====================================================================
 //  GRAFIK (Chart.js) — gaya sesuai design system
 // =====================================================================
-const CH = { lime: '#9BBF5A', limeDeep: '#5E8A2E', forest: '#2F4A1C', red: '#EF4444', green: '#22C55E', blue: '#3B82F6', amber: '#F59E0B', grid: '#EEF0E8', text: '#6D7562' };
+const CH = { lime: '#86A862', limeDeep: '#5E8A2E', forest: '#2F4A1C', red: '#B3431F', green: '#4F8A31', blue: '#2F6573', amber: '#C98A1E', grid: '#EEF0E8', text: '#6D7562' };
 if (window.Chart) {
   Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
   Chart.defaults.font.size = 12;
@@ -85,7 +85,7 @@ function donut(canvas, values, colors, labels) {
 function lineJumlah(canvas, labels, values) {
   return chartOn(canvas, {
     type: 'line',
-    data: { labels, datasets: [{ data: values, borderColor: CH.red, backgroundColor: 'rgba(239,68,68,.08)', fill: true, tension: .3, pointRadius: 4, pointBackgroundColor: CH.red, borderWidth: 2.5 }] },
+    data: { labels, datasets: [{ data: values, borderColor: CH.red, backgroundColor: 'rgba(179,67,31,.07)', fill: true, tension: .3, pointRadius: 4, pointBackgroundColor: CH.red, borderWidth: 2.5 }] },
     options: { scales: { y: { beginAtZero: true, grid: { color: CH.grid }, border: { display: false }, ticks: { precision: 0 } }, x: { grid: { display: false }, border: { display: false } } }, plugins: { tooltip: { callbacks: { label: c => ' ' + c.raw + ' siswa' } } } }
   });
 }

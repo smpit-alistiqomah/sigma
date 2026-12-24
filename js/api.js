@@ -5,7 +5,7 @@ const GAS_URL = (window.APP_CONFIG && window.APP_CONFIG.GAS_URL || '').trim();
 const IS_DEMO = !GAS_URL || /GANTI|XXXX/.test(GAS_URL) || !/^https:\/\/script\.google\.com\//.test(GAS_URL);
 const TOKEN_KEY = 'sigma_token';
 // Versi tampilan web. Harus sama dengan VERSI_SIGMA di Kode.gs (dicek saat build).
-const VERSI_WEB = '2026.12.23';
+const VERSI_WEB = '2026.12.24';
 
 const Sesi = {
   get token() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } },
@@ -28,7 +28,7 @@ function siapkanDemo() {
 // ---------- Cache baca di browser ----------
 // Hanya untuk MENAMPILKAN data lebih cepat. Penyimpanan (nilai, kehadiran, jurnal, dll.) selalu langsung
 // dikirim ke server/Google Sheets seperti biasa — cache ini tidak pernah menyimpan atau mengubah data.
-const AKSI_BACA = new Set(['agenda.data', 'agenda.rekap', 'ttd.saya', 'pengingat.jurnal', 'kelengkapan.data', 'kapasitas.data', 'kesehatan.data', 'jurnal.absen', 'peringatan.dini', 'dash.guru', 'dash.kurikulum', 'nilai.lembar', 'hadir.lembar', 'bobot.list', 'rekap.data', 'progress.data',
+const AKSI_BACA = new Set(['agenda.data', 'agenda.rekap', 'ttd.saya', 'foto.saya', 'pengingat.jurnal', 'kelengkapan.data', 'kapasitas.data', 'kesehatan.data', 'jurnal.absen', 'peringatan.dini', 'dash.guru', 'dash.kurikulum', 'nilai.lembar', 'hadir.lembar', 'bobot.list', 'rekap.data', 'progress.data',
   'laporan.daftar', 'laporan.data', 'laporan.pratinjau', 'jurnal.bulan', 'perwalian.data', 'arsip.cari', 'guru.list', 'pengajuan.list', 'log.list']);
 // Lembar yang diisi guru hanya ditampilkan dari cache bila masih baru (tidak pernah memakai data lama)
 const AKSI_ISIAN = new Set(['nilai.lembar', 'hadir.lembar', 'bobot.list']);
@@ -45,7 +45,7 @@ const TERDAMPAK = {
   'bobot.final': ['bobot.list', 'rekap.data', 'dash.kurikulum', 'peringatan.dini'], 'bobot.ajukan': ['bobot.list', 'pengajuan.list', 'dash.guru', 'dash.kurikulum'],
   'jurnal.simpan': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum', 'agenda.data', 'agenda.rekap', 'pengingat.jurnal'], 'jurnal.hapus': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum', 'agenda.data', 'agenda.rekap', 'pengingat.jurnal'],
   'pengingat.catat': ['pengingat.jurnal'], 'kapasitas.rapikan': ['kapasitas.data'],
-  'ttd.simpan': ['ttd.saya', 'agenda.data', 'kelengkapan.data'], 'ttd.hapus': ['ttd.saya', 'agenda.data', 'kelengkapan.data'], 'jurnal.kirim': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum', 'arsip.cari'],
+  'foto.simpan': ['foto.saya'], 'foto.hapus': ['foto.saya'], 'ttd.simpan': ['ttd.saya', 'agenda.data', 'kelengkapan.data'], 'ttd.hapus': ['ttd.saya', 'agenda.data', 'kelengkapan.data'], 'jurnal.kirim': ['jurnal.bulan', 'dash.guru', 'dash.kurikulum', 'arsip.cari'],
   'rekap.deskripsi': ['rekap.data', 'laporan.data', 'laporan.pratinjau', 'perwalian.data', 'arsip.cari'],
   'rekap.perbaikan': ['rekap.data', 'laporan.data', 'laporan.pratinjau', 'arsip.cari', 'perwalian.data', 'dash.kurikulum', 'peringatan.dini'],
   // materi baru/ganti nama: hanya layar yang menampilkan nama materi yang dimuat ulang (bukan seluruh cache)

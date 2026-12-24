@@ -241,10 +241,10 @@ const App = {
         <div style="min-width:0"><div class="sb-name">SIGMA ISTIQOMAH</div><div class="sb-kep">${esc(APP_KEPANJANGAN)}</div></div></div>
       <nav class="sb-nav">${nav}</nav>
       <div class="sb-foot">
-        <button class="sb-item" id="sb-collapse" title="Ciutkan menu">${ic('chevron-left', 'ic-collapse')}<span>Ciutkan</span></button>
+        <button class="sb-item" id="sb-collapse" title="${document.body.classList.contains('sb-collapsed') ? 'Perbesar menu' : 'Perkecil menu'}">${ic('chevron-left', 'ic-collapse')}<span>Perkecil</span></button>
         <button class="sb-item" id="sb-logout" title="Keluar">${ic('log-out')}<span>Keluar</span></button>
       </div>`;
-    $('#sb-collapse').onclick = () => { document.body.classList.toggle('sb-collapsed'); try { localStorage.setItem('sigma_sb', document.body.classList.contains('sb-collapsed') ? '1' : '0'); } catch (e) { } };
+    $('#sb-collapse').onclick = e => { const kecil = document.body.classList.toggle('sb-collapsed'); e.currentTarget.title = kecil ? 'Perbesar menu' : 'Perkecil menu'; try { localStorage.setItem('sigma_sb', document.body.classList.contains('sb-collapsed') ? '1' : '0'); } catch (e) { } };
     $('#sb-logout').onclick = () => this.keluar();
     $('#sb-backdrop').onclick = () => document.body.classList.remove('sb-open');
     $$('#sidebar .sb-item[data-r]').forEach(a => a.addEventListener('click', () => document.body.classList.remove('sb-open')));
@@ -265,7 +265,7 @@ const App = {
         <button class="tb-icon tb-refresh" id="tb-refresh" title="Muat ulang data" aria-label="Muat ulang">${ic('refresh-cw')}</button>
         <div style="position:relative"><button class="tb-icon" id="tb-bell" aria-label="Notifikasi">${ic('bell')}${notif.length ? '<span class="tb-dot"></span>' : ''}</button></div>
         <span class="tb-sep"></span>
-        <div style="position:relative"><button class="tb-user" id="tb-user">${avatar(u.nama, 'sm')}<span class="tb-user-text"><div class="tb-user-name">${esc(u.nama.replace(/,.*$/, ''))}</div><div class="tb-user-role">${isAdmin() ? 'Admin Kurikulum' : (isWali() ? 'Guru • Wali Kelas ' + u.wali_kelas.map(namaKelas).join(', ') : 'Guru')}</div></span></button></div>
+        <div style="position:relative"><button class="tb-user" id="tb-user">${avatar(u.nama, 'sm', u.user_id)}<span class="tb-user-text"><div class="tb-user-name">${esc(u.nama.replace(/,.*$/, ''))}</div><div class="tb-user-role">${isAdmin() ? 'Admin Kurikulum' : (isWali() ? 'Guru • Wali Kelas ' + u.wali_kelas.map(namaKelas).join(', ') : 'Guru')}</div></span></button></div>
       </div>`;
     $('#tb-burger').onclick = () => document.body.classList.toggle('sb-open');
     $('#tb-refresh').onclick = async e => { const b = e.currentTarget; b.querySelector('.ic').classList.add('spin'); bersihkanCacheBaca(); await this.muatUlang(); this.route(true); setTimeout(() => b.querySelector('.ic') && b.querySelector('.ic').classList.remove('spin'), 400); };

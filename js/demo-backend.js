@@ -485,6 +485,7 @@ var SCHEMA = {
   AnggotaKelas: ['anggota_id', 'ta_id', 'siswa_id', 'kelas_id'],
   // Tanda tangan guru (gambar PNG kecil) untuk Agenda Kelas — dibuat sekali di Profil Saya
   TandaTangan: ['user_id', 'gambar', 'diubah_pada'],
+  FotoProfil: ['user_id', 'gambar', 'kecil', 'diubah_pada'],
   // Catatan kapan kurikulum mengingatkan guru lewat WhatsApp soal jurnal yang belum diisi
   PengingatJurnal: ['pengingat_id', 'user_id', 'jumlah_sesi', 'dikirim_oleh', 'dikirim_pada'],
   // Ringkasan kecepatan dari perangkat pengguna (untuk halaman Kesehatan Aplikasi) — hanya lamanya, bukan isi data
@@ -493,7 +494,7 @@ var SCHEMA = {
 
 // Versi kode. Harus sama dengan VERSI_WEB di web/js/api.js (dicek saat build) — dipakai untuk mendeteksi
 // pembaruan yang baru terpasang sebagian (mis. Kode.gs sudah, deployment belum diperbarui).
-var VERSI_SIGMA = '2026.12.23';
+var VERSI_SIGMA = '2026.12.24';
 
 // Pengaturan bawaan (Kelas C — aman ditampilkan)
 var PENGATURAN_DEFAULT = {
@@ -958,7 +959,8 @@ function apiBoot_(ctx) {
     materi: all_('Materi'),
     users: all_('Users').map(function (x) { return admin ? userPublik_(x) : { user_id: x.user_id, nama: x.nama }; }),
     penugasan: png, penugasan_saya: pngSemua, jadwal: all_('Jadwal').filter(function (j) { return j.user_id === u.user_id && j.ta_id === taId; }),
-    siswa: siswa, libur: all_('HariLibur'), jam_pelajaran: jamPelajaran_(), today: today_(), notif: notif, versi_server: VERSI_SIGMA
+    siswa: siswa, libur: all_('HariLibur'), jam_pelajaran: jamPelajaran_(), today: today_(), notif: notif, versi_server: VERSI_SIGMA,
+    foto: petaFotoKecil_(admin ? '' : u.user_id)
   });
 }
 function tambahHari_(s, n) { var d = parseTgl_(s); d.setDate(d.getDate() + n); return fmtTgl_(d); }
@@ -3042,6 +3044,43 @@ function apiTtdHapus_(ctx) {
   log_(ctx, 'Profil', 'Menghapus tanda tangan', '');
   return ok_({}, 'Tanda tangan dihapus.');
 }
+
+// ---------- Foto profil guru (tidak wajib; tanpa foto tetap tampil inisial) ----------
+// Dua ukuran dibuat di browser: "gambar" ±256 px untuk halaman Profil, "kecil" ±72 px untuk pojok atas & daftar guru.
+var FOTO_MAKS = 45000, FOTO_KECIL_MAKS = 9000;
+var POLA_FOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
+function petaFotoKecil_(hanyaUid) {
+  var peta = {};
+  all_('FotoProfil').forEach(function (f) { if (f.kecil && (!hanyaUid || f.user_id === hanyaUid)) peta[f.user_id] = f.kecil; });
+  return peta;
+}
+function apiFotoSaya_(ctx) {
+  var f = by_('FotoProfil', 'user_id', ctx.user.user_id);
+  return ok_({ gambar: f && f.gambar ? f.gambar : '', kecil: f && f.kecil ? f.kecil : '', diubah_pada: f ? f.diubah_pada : '' });
+}
+function apiFotoSimpan_(ctx, d) {
+  var g = str_(d.gambar), k = str_(d.kecil);
+  if (!POLA_FOTO.test(g) || !POLA_FOTO.test(k)) return fail_('Foto tidak valid. Pilih berkas foto JPG atau PNG.');
+  if (g.length > FOTO_MAKS || k.length > FOTO_KECIL_MAKS) return fail_('Foto terlalu besar. Coba pilih foto lain.');
+  var uid = ctx.user.user_id, ada = by_('FotoProfil', 'user_id', uid);
+  if (ada) upd_('FotoProfil', 'user_id', uid, { gambar: g, kecil: k, diubah_pada: nowStr_() });
+  else ins_('FotoProfil', [{ user_id: uid, gambar: g, kecil: k, diubah_pada: nowStr_() }]);
+  log_(ctx, 'Profil', ada ? 'Mengganti foto profil' : 'Menambah foto profil', '');
+  return ok_({ kecil: k }, 'Foto profil tersimpan.');
+}
+// Guru menghapus fotonya sendiri; kurikulum boleh menghapus foto guru lain (misalnya foto yang tidak pantas)
+function apiFotoHapus_(ctx, d) {
+  var uid = str_(d && d.user_id) || ctx.user.user_id;
+  if (uid !== ctx.user.user_id && !isAdmin_(ctx.user)) return fail_('Anda hanya bisa menghapus foto profil sendiri.');
+  if (!by_('FotoProfil', 'user_id', uid)) return ok_({}, 'Belum ada foto profil.');
+  del_('FotoProfil', function (f) { return f.user_id === uid; });
+  log_(ctx, 'Profil', uid === ctx.user.user_id ? 'Menghapus foto profil' : 'Menghapus foto profil ' + namaUser_(uid), '');
+  return ok_({ user_id: uid }, 'Foto profil dihapus.');
+}
+ROUTES['foto.saya'] = { fn: apiFotoSaya_ };
+ROUTES['foto.simpan'] = { w: 1, fn: apiFotoSimpan_ };
+ROUTES['foto.hapus'] = { w: 1, fn: apiFotoHapus_ };
+BATCH_BOLEH['foto.saya'] = 1;
 
 // Untuk form Jurnal: siswa tidak hadir per kelas menurut Kehadiran tanggal itu
 function apiJurnalAbsen_(ctx, d) {

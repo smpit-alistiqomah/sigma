@@ -481,13 +481,13 @@ PAGES.kehadiran = {
 };
 
 // ---------------------------------------------------------------- BOBOT NILAI
-const KOMP = [['b_tugas', 'Tugas', '#22C55E'], ['b_uh', 'Ulangan Harian', '#9BBF5A'], ['b_uts', 'UTS', '#3B82F6'], ['b_uas', 'UAS', '#F59E0B'], ['b_hadir', 'Kehadiran', '#2F4A1C']];
+const KOMP = [['b_tugas', 'Tugas', '#4F8A31'], ['b_uh', 'Ulangan Harian', '#9BBF5A'], ['b_uts', 'UTS', '#2F6573'], ['b_uas', 'UAS', '#C98A1E'], ['b_hadir', 'Kehadiran', '#2F4A1C']];
 PAGES.bobot = {
   title: 'Atur Bobot Nilai',
   async render(v, p, ctx) {
     const ta = S.boot.ta_aktif;
     v.innerHTML = `<section class="banner"><div><span class="banner-chip">${ic('sliders-horizontal', 'ic-sm')} Konfigurasi Penilaian Akademik</span><h1>Atur Bobot Nilai</h1><p>Sesuaikan proporsi komponen penilaian per mata pelajaran agar total bobot mencapai tepat 100%, lalu tekan <b>Finalisasi Bobot</b>.</p></div>
-      <div class="banner-box"><small>Tahun Ajaran</small><b>${esc(ta ? ta.semester + ' ' + ta.tahun_ajaran : '-')}</b></div></section><div id="b-list">${skelBlock(420)}</div>`;
+      <div class="banner-box">${ic('calendar', 'ic-sm')}<small>Semester</small><b>${esc(ta ? ta.semester + ' ' + ta.tahun_ajaran : '-')}</b></div></section><div id="b-list">${skelBlock(420)}</div>`;
     const r = await api('bobot.list', {});
     if (!ctx.alive()) return;
     if (!r.success) { $('#b-list').innerHTML = errorBox(r.message); return; }
@@ -595,7 +595,7 @@ PAGES.perkembangan = {
     const st = this.st = { kelas_id: sel.kelas_id, mapel_id: sel.mapel_id, siswa_id: p.get('siswa') || '', data: null, q: '', fstatus: '' };
     v.innerHTML = `
       <div class="page-head"><div><h1 class="page-title">Perkembangan Siswa</h1><p class="page-sub">Pantau capaian akademik, tren nilai per pertemuan, dan penguasaan materi siswa secara menyeluruh.</p></div>
-        <span class="badge b-outline" style="padding:9px 14px;font-size:13px">${ic('calendar', 'ic-sm')} ${esc(taLabel(S.boot.ta_aktif))}</span></div>
+        <span class="head-info">${ic('calendar', 'ic-sm')}<small>Semester</small><b>${esc(taLabel(S.boot.ta_aktif).replace(/^Semester /, ''))}</b></span></div>
       <div class="grid g-side mb">
         <div class="card"><div class="card-head"><h3 class="card-title">Pemilih Siswa</h3><span class="badge b-lime" id="pk-badge"></span></div>
           <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px"><select class="select" data-pick="kelas"></select><select class="select" data-pick="mapel"></select>
@@ -625,7 +625,7 @@ PAGES.perkembangan = {
         <div class="card"><div class="card-head"><div><h3 class="card-title">Nilai per Materi</h3><p class="card-sub">Diurutkan dari nilai terendah ke tertinggi</p></div><span id="pk-rem"></span></div><div class="chart-box" id="pk-hbar-box"><canvas id="pk-hbar"></canvas></div></div>
       </div>
       <div class="grid g-main mt">
-        <div class="card"><div class="card-head"><div><h3 class="card-title">Peta Kelas per Materi</h3><p class="card-sub">Distribusi penguasaan materi siswa Kelas ${esc(namaKelas(st.kelas_id))} · klik baris untuk memilih siswa</p></div><div class="legend-inline"><span><i class="lg-box" style="background:#FEE2E2"></i> &lt;${r.data.kkm}</span><span><i class="lg-box" style="background:#FEF3C7"></i> ${r.data.kkm}–84</span><span><i class="lg-box" style="background:#DCFCE7"></i> ≥85</span></div></div>
+        <div class="card"><div class="card-head"><div><h3 class="card-title">Peta Kelas per Materi</h3><p class="card-sub">Distribusi penguasaan materi siswa Kelas ${esc(namaKelas(st.kelas_id))} · klik baris untuk memilih siswa</p></div><div class="legend-inline"><span><i class="lg-box" style="background:#F6E4DC"></i> &lt;${r.data.kkm}</span><span><i class="lg-box" style="background:#F8ECD3"></i> ${r.data.kkm}–84</span><span><i class="lg-box" style="background:#E6EFDB"></i> ≥85</span></div></div>
           <div class="table-wrap" style="max-height:420px;overflow:auto">${this.heatmap()}</div></div>
         <div class="card"><div class="card-head"><div><h3 class="card-title">Perbandingan Kelas</h3><p class="card-sub">Rata-rata nilai ${esc(namaMapel(st.mapel_id))} antar rombongan belajar</p></div></div><div class="chart-box"><canvas id="pk-bar"></canvas></div></div>
       </div>
@@ -654,7 +654,7 @@ PAGES.perkembangan = {
     const tr = r.trend === 'Meningkat' ? '' : r.trend === 'Menurun' ? 'down' : 'flat';
     $('#pk-head').innerHTML = `<div class="stu-card" style="height:100%"><div class="stu-av">${esc(initials(r.nama))}</div>
       <div><h3>${esc(r.nama)}</h3><div class="stu-meta"><span class="trend-pill ${tr}">${ic(r.trend === 'Meningkat' ? 'trending-up' : r.trend === 'Menurun' ? 'trending-down' : 'minus', 'ic-xs')} ${r.trend}</span><span>${ic('id-card', 'ic-xs')} NIS: <b>${esc(r.nis)}</b></span><span>${ic('school', 'ic-xs')} Kelas: <b>${esc(namaKelas(st.kelas_id))}</b></span></div></div>
-      <div class="stu-stats"><div><small>Rata-rata Nilai</small><b style="color:${r.rata !== null && r.rata < d.kkm ? '#FCA5A5' : 'var(--lime-bright)'}">${fmt(r.rata)}</b></div><span class="sep"></span><div><small>Kehadiran</small><b>${r.persen_hadir === null ? '—' : r.persen_hadir + '%'}</b></div></div></div>`;
+      <div class="stu-stats"><div><small>Rata-rata Nilai</small><b style="color:${r.rata !== null && r.rata < d.kkm ? '#E5B6A4' : 'var(--lime-bright)'}">${fmt(r.rata)}</b></div><span class="sep"></span><div><small>Kehadiran</small><b>${r.persen_hadir === null ? '—' : r.persen_hadir + '%'}</b></div></div></div>`;
     const ps = d.penilaian;
     lineTren($('#pk-line'), ps.map(p => 'P' + p.pertemuan_ke), ps.map(p => r.series[p.penilaian_id] === undefined ? null : r.series[p.penilaian_id]), d.kkm, { titles: ps.map(p => `${p.judul} · ${tglPendek(p.tanggal)}`) });
     const mat = d.materi.map(m => ({ n: m.nama, v: r.per_materi[m.materi_id] })).filter(x => x.v !== undefined && x.v !== null).sort((a, b) => a.v - b.v);

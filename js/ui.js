@@ -26,7 +26,42 @@ function initials(name) {
   return ((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase();
 }
 function avClass(name) { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 'av-' + (h % 6); }
-function avatar(name, size = '') { return `<span class="avatar ${size} ${avClass(name)}">${esc(initials(name))}</span>`; }
+function fotoKecil(uid) { try { return (uid && S.boot && S.boot.foto && S.boot.foto[uid]) || ''; } catch (e) { return ''; } }
+// uid boleh kosong: tanpa foto tetap tampil inisial seperti biasa
+function avatar(name, size = '', uid = '') {
+  const f = fotoKecil(uid);
+  if (f) return `<span class="avatar ${size} av-foto"><img src="${esc(f)}" alt="" loading="lazy"></span>`;
+  return `<span class="avatar ${size} ${avClass(name)}">${esc(initials(name))}</span>`;
+}
+// Foto dari berkas → dua JPEG persegi (besar untuk Profil, kecil untuk pojok atas & daftar guru)
+const FotoProfil = {
+  async olah(file) {
+    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Pilih berkas foto JPG atau PNG.');
+    if (file.size > 15 * 1024 * 1024) throw new Error('Berkas foto terlalu besar (lebih dari 15 MB).');
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, gagal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => gagal(new Error('Foto tidak bisa dibuka. Coba foto lain.')); i.src = url; });
+      const sisi = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - sisi) / 2, sy = (img.naturalHeight - sisi) / 2;
+      const buat = (px, maks) => {
+        const c = document.createElement('canvas'); c.width = c.height = px;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, px, px);
+        g.imageSmoothingQuality = 'high'; g.drawImage(img, sx, sy, sisi, sisi, 0, 0, px, px);
+        for (let q = 0.86; q >= 0.5; q -= 0.08) { const d = c.toDataURL('image/jpeg', q); if (d.length <= maks) return d; }
+        throw new Error('Foto terlalu rumit untuk diperkecil. Coba foto lain.');
+      };
+      return { gambar: buat(256, 44000), kecil: buat(72, 8800) };
+    } finally { URL.revokeObjectURL(url); }
+  },
+  // Setelah foto berubah: perbarui data lokal dan foto di pojok kanan atas tanpa memuat ulang halaman
+  pasangLokal(uid, kecil) {
+    if (!S.boot) return;
+    S.boot.foto = Object.assign({}, S.boot.foto || {});
+    if (kecil) S.boot.foto[uid] = kecil; else delete S.boot.foto[uid];
+    if (typeof simpanBoot === 'function') simpanBoot(S.boot);
+    const a = document.querySelector('#tb-user .avatar');
+    if (a && S.user && uid === S.user.user_id) a.outerHTML = avatar(S.user.nama, 'sm', uid);
+  }
+};
 function sapaan(user) {
   const nama = String(user.nama || '').replace(/,.*$/, '').trim();
   const depan = nama.split(/\s+/)[0] || nama;

@@ -243,7 +243,7 @@ PAGES.kesehatan = {
       <div class="grid g-main mt">
         <div class="card"><div class="card-head"><div><h3 class="card-title">Waktu tunggu per jam</h3><p class="card-sub">Rata-rata dari klik sampai data tampil di perangkat guru${d.jam_ramai ? `. Paling ramai pukul ${d.jam_ramai}.00–${String(+d.jam_ramai + 1).padStart(2, '0')}.00` : ''}.</p></div></div>
           ${d.ada_data ? `<div class="chart-box sm"><canvas id="ks-jam"></canvas></div>
-          <div class="kes-legenda"><span><i style="background:#22C55E"></i>di bawah 2 detik</span><span><i style="background:#F59E0B"></i>2–4 detik</span><span><i style="background:#EF4444"></i>lebih dari 4 detik</span></div>`
+          <div class="kes-legenda"><span><i style="background:#4F8A31"></i>di bawah 2 detik</span><span><i style="background:#C98A1E"></i>2–4 detik</span><span><i style="background:#B3431F"></i>lebih dari 4 detik</span></div>`
           : empty({ icon: 'chart-column', chip: 'chip-gray', title: 'Belum ada data kecepatan', text: 'Grafik terisi setelah guru memakai SIGMA versi ini.' })}</div>
         <div class="card"><div class="card-head"><div><h3 class="card-title">Yang perlu diketahui</h3><p class="card-sub">Hal di belakang layar yang menjaga data tetap aman.</p></div></div>
           <div class="kes-info">${n.info.map(x => `<div class="kes-item"><span class="chipic sm ${x.chip}">${ic(x.ikon)}</span><div class="grow"><b>${x.judul}</b><div class="muted">${x.teks}</div></div><span class="badge ${KES_BADGE[x.t]}">${x.label}</span></div>`).join('')}</div></div>
@@ -257,7 +257,7 @@ PAGES.kesehatan = {
     if (d.ada_data) {
       const nilai = d.per_jam.map(j => j.rata_dtk);
       chartOn($('#ks-jam'), {
-        type: 'bar', data: { labels: d.per_jam.map(j => innerWidth < 600 ? j.jam : j.jam + '.00'), datasets: [{ data: nilai, borderRadius: 6, maxBarThickness: 34, backgroundColor: nilai.map(v => v === null ? CH.grid : v < 2 ? '#22C55E' : v <= 4 ? '#F59E0B' : '#EF4444') }] },
+        type: 'bar', data: { labels: d.per_jam.map(j => innerWidth < 600 ? j.jam : j.jam + '.00'), datasets: [{ data: nilai, borderRadius: 6, maxBarThickness: 34, backgroundColor: nilai.map(v => v === null ? CH.grid : v < 2 ? '#4F8A31' : v <= 4 ? '#C98A1E' : '#B3431F') }] },
         options: {
           scales: { y: { beginAtZero: true, suggestedMax: Math.ceil(maksDtk), ticks: { callback: x => x + ' dtk', stepSize: 1 }, grid: { color: CH.grid }, border: { display: false } }, x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: true } } },
           plugins: { tooltip: { callbacks: { label: c => c.raw === null ? ' Tidak ada permintaan' : ` ${dtk(c.raw)} detik · ${d.per_jam[c.dataIndex].n.toLocaleString('id-ID')} permintaan` } } }

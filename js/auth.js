@@ -1,5 +1,5 @@
 // Identitas aplikasi — tampil di halaman login, pendaftaran, sidebar, dan kaki halaman
-const APP_KEPANJANGAN = 'Sistem Informasi Guru & Monitoring Akademik';
+const APP_KEPANJANGAN = 'Sistem Informasi Guru & Manajemen Akademik';
 const APP_PEMBUAT = 'Lukman Nurhakim';
 function kreditHtml(kelas) {
   return `<div class="${kelas}"><span><b>SIGMA ISTIQOMAH</b> — ${esc(APP_KEPANJANGAN)}</span><span>Dikembangkan oleh <b>${esc(APP_PEMBUAT)}</b> · © ${new Date().getFullYear()}</span></div>`;
@@ -201,7 +201,7 @@ const Auth = {
       $$('[data-badge]').forEach(b => { const i = +b.dataset.badge - 1; b.innerHTML = done[i] ? badge('Lengkap', 'b-success') : i === cur ? badge('Aktif', 'b-lime') : badge('Berikutnya', 'b-gray'); });
       const k = kekuatan(st.password); el('r-str').className = 'strength s' + k;
       el('r-str-t').textContent = ['Gunakan kombinasi huruf dan angka.', 'Kekuatan kata sandi: Lemah', 'Kekuatan kata sandi: Cukup', 'Kekuatan kata sandi: Kuat', 'Kekuatan kata sandi: Sangat Kuat'][k];
-      el('r-str-t').style.color = k >= 3 ? '#16A34A' : '';
+      el('r-str-t').style.color = k >= 3 ? '#3F7A28' : '';
       return done;
     };
     ['r-nama', 'r-email', 'r-wa', 'r-pass', 'r-nip'].forEach(id => el(id).addEventListener('input', segarkan));
