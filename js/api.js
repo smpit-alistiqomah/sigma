@@ -5,7 +5,7 @@ const GAS_URL = (window.APP_CONFIG && window.APP_CONFIG.GAS_URL || '').trim();
 const IS_DEMO = !GAS_URL || /GANTI|XXXX/.test(GAS_URL) || !/^https:\/\/script\.google\.com\//.test(GAS_URL);
 const TOKEN_KEY = 'sigma_token';
 // Versi tampilan web. Harus sama dengan VERSI_SIGMA di Kode.gs (dicek saat build).
-const VERSI_WEB = '2026.12.24';
+const VERSI_WEB = '2026.12.24.2';
 
 const Sesi = {
   get token() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } },
@@ -154,6 +154,9 @@ async function apiKirim(action, data = {}, opts = {}) {
 // Lamanya setiap permintaan dicatat di perangkat ini (hanya angka, bukan isi data), lalu dikirim ringkas
 // di latar belakang: saat sudah cukup banyak, setiap ±45 menit, atau saat SIGMA ditutup. Guru tidak menunggu.
 const GAGAL_TEKNIS = new Set(['NETWORK', 'TIMEOUT', 'SERVER', 'BUSY', 'RESPON']);
+// Proses berat & pemeriksaan admin (sama dengan AKSI_BERAT + AKSI_PERAWATAN di server) tidak ikut grafik waktu tunggu per jam
+const PERF_TANPA_JAM = new Set(['kesehatan.data', 'kapasitas.data', 'kapasitas.rapikan', 'laporan.buat', 'jurnal.kirim', 'rekap.finalisasi', 'rekap.ajukan',
+  'bobot.ajukan', 'pengajuan.proses', 'foto.simpan', 'ttd.simpan', 'siswa.impor', 'siswa.naik', 'semester.ganti']);
 const PERF_KEY = 'sigma_perf_v1';
 const Perf = {
   hariIni() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; },
@@ -164,9 +167,10 @@ const Perf = {
     if (IS_DEMO || action === 'perf.catat' || !Sesi.token) return;
     let b = this.ambil();
     if (b.tgl !== this.hariIni()) { if (b.n) this.kirim(b); b = this.baru(); }
-    const j = String(new Date().getHours()).padStart(2, '0'), a = b.aksi[action] || (b.aksi[action] = [0, 0, 0, 0]), h = b.jam[j] || (b.jam[j] = [0, 0]);
+    const j = String(new Date().getHours()).padStart(2, '0'), a = b.aksi[action] || (b.aksi[action] = [0, 0, 0, 0]);
     ms = Math.max(0, Math.round(ms));
-    b.n++; b.ms += ms; b.maks = Math.max(b.maks, ms); a[0]++; a[1] += ms; a[2] = Math.max(a[2], ms); h[0]++; h[1] += ms;
+    b.n++; b.ms += ms; b.maks = Math.max(b.maks, ms); a[0]++; a[1] += ms; a[2] = Math.max(a[2], ms);
+    if (!PERF_TANPA_JAM.has(action)) { const h = b.jam[j] || (b.jam[j] = [0, 0]); h[0]++; h[1] += ms; }
     if (gagal) { b.gagal++; a[3]++; }
     this.simpan(b);
     clearTimeout(this._t);

@@ -494,7 +494,7 @@ var SCHEMA = {
 
 // Versi kode. Harus sama dengan VERSI_WEB di web/js/api.js (dicek saat build) — dipakai untuk mendeteksi
 // pembaruan yang baru terpasang sebagian (mis. Kode.gs sudah, deployment belum diperbarui).
-var VERSI_SIGMA = '2026.12.24';
+var VERSI_SIGMA = '2026.12.24.2';
 
 // Pengaturan bawaan (Kelas C — aman ditampilkan)
 var PENGATURAN_DEFAULT = {
@@ -3377,19 +3377,30 @@ function peringatanSistem_() {
 
 // ---------- Kesehatan Aplikasi (dibuka kurikulum; dihitung saat diminta) ----------
 var AKSI_TANPA_UKUR = { 'auth.login': 1, 'auth.register': 1, 'email.tes': 1, 'perf.catat': 1 };   // login sengaja lambat (keamanan)
+// Pemeriksaan & perawatan oleh admin: berat dan jarang dipakai, tidak dirasakan guru → tidak ikut rata-rata
+var AKSI_PERAWATAN = { 'kesehatan.data': 1, 'kapasitas.data': 1, 'kapasitas.rapikan': 1 };
+// Proses berat: membuat PDF, mengirim email, mengunggah gambar, atau memproses banyak data sekaligus → wajar lebih lama
+var AKSI_BERAT = { 'laporan.buat': 1, 'jurnal.kirim': 1, 'rekap.finalisasi': 1, 'rekap.ajukan': 1, 'bobot.ajukan': 1, 'pengajuan.proses': 1,
+  'foto.simpan': 1, 'ttd.simpan': 1, 'siswa.impor': 1, 'siswa.naik': 1, 'semester.ganti': 1 };
+function jenisAksi_(a) { return AKSI_PERAWATAN[a] ? 'perawatan' : AKSI_BERAT[a] ? 'berat' : 'biasa'; }
 function apiKesehatanData_(ctx, d) {
   var hari = Number(d.hari) === 30 ? 30 : 7, kini = today_(), dari = tambahHari_(kini, -(hari - 1)), baruSaja = tambahHari_(kini, -2);
   var rows = all_('Performa').filter(function (r) { return r.tanggal >= dari && r.tanggal <= kini; });
   var aksi = {}, jam = {}, users = {}, tot = { n: 0, gagal: 0, ulang: 0 }, baca = [0, 0], tulis = [0, 0], versiUser = {};
+  // Perkiraan waktu pembaruan terpasang = catatan pertama yang dikirim tampilan versi ini.
+  // Pengguna yang terakhir memakai SIGMA sebelum itu belum membukanya lagi, jadi tidak dihitung "masih memakai tampilan lama".
+  var sejak = '';
+  rows.forEach(function (r) { var t = String(r.dikirim_pada || ''); if (str_(r.versi_web) === VERSI_SIGMA && t && (!sejak || t < sejak)) sejak = t; });
   rows.forEach(function (r) {
     tot.n += num_(r.jumlah) || 0; tot.gagal += num_(r.gagal) || 0; tot.ulang += num_(r.coba_ulang) || 0;
     users[r.user_id] = 1;
-    if (r.tanggal >= baruSaja) { var vu = versiUser[r.user_id]; if (!vu || String(r.dikirim_pada) > vu.t) versiUser[r.user_id] = { t: String(r.dikirim_pada), v: str_(r.versi_web) }; }
+    if (sejak && r.tanggal >= baruSaja && String(r.dikirim_pada) >= sejak) { var vu = versiUser[r.user_id]; if (!vu || String(r.dikirim_pada) > vu.t) versiUser[r.user_id] = { t: String(r.dikirim_pada), v: str_(r.versi_web) }; }
     var pa = jsonAman_(r.per_aksi) || {};
     Object.keys(pa).forEach(function (a) {
       if (AKSI_TANPA_UKUR[a]) return;
       var x = pa[a] || [], g = aksi[a] = aksi[a] || [0, 0, 0, 0];
       g[0] += x[0] || 0; g[1] += x[1] || 0; g[2] = Math.max(g[2], x[2] || 0); g[3] += x[3] || 0;
+      if (jenisAksi_(a) !== 'biasa') return;          // rata-rata buka/simpan = yang dirasakan guru sehari-hari
       var w = ROUTES[a] && ROUTES[a].w ? tulis : baca; w[0] += x[0] || 0; w[1] += x[1] || 0;
     });
     var pj = jsonAman_(r.per_jam) || {};
@@ -3399,18 +3410,20 @@ function apiKesehatanData_(ctx, d) {
   var jamAda = Object.keys(jam).map(Number), j0 = Math.min.apply(null, [6].concat(jamAda)), j1 = Math.max.apply(null, [17].concat(jamAda)), perJam = [];
   for (var h = j0; h <= j1; h++) { var k = ('0' + h).slice(-2), g = jam[k] || [0, 0]; perJam.push({ jam: k, n: g[0], rata_dtk: dtk(g[1], g[0]) }); }
   var ramai = perJam.filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; })[0];
-  var lambat = Object.keys(aksi).filter(function (a) { return aksi[a][0] >= 3; })
-    .map(function (a) { var g = aksi[a]; return { aksi: a, n: g[0], rata_dtk: dtk(g[1], g[0]), maks_dtk: Math.round(g[2] / 100) / 10, gagal: g[3] }; })
-    .sort(function (a, b) { return b.rata_dtk - a.rata_dtk; }).slice(0, 5);
-  var versiLama = Object.keys(versiUser).filter(function (u) { return versiUser[u].v && versiUser[u].v !== VERSI_SIGMA; }).length;
+  var baris = function (a) { var g = aksi[a]; return { aksi: a, jenis: jenisAksi_(a), n: g[0], rata_dtk: dtk(g[1], g[0]), maks_dtk: Math.round(g[2] / 100) / 10, gagal: g[3] }; };
+  var urut = function (a, b) { return b.rata_dtk - a.rata_dtk; };
+  var lambat = Object.keys(aksi).filter(function (a) { return aksi[a][0] >= 3 && jenisAksi_(a) === 'biasa'; }).map(baris).sort(urut).slice(0, 5);
+  var berat = Object.keys(aksi).filter(function (a) { return aksi[a][0] >= 1 && jenisAksi_(a) !== 'biasa'; }).map(baris).sort(urut).slice(0, 6);
+  var lamaUid = Object.keys(versiUser).filter(function (u) { return versiUser[u].v && versiUser[u].v !== VERSI_SIGMA; });
+  var namaLama = lamaUid.map(function (u) { var x = by_('Users', 'user_id', u); return x ? x.nama : ''; }).filter(Boolean).sort().slice(0, 6);
   var cad = ENV.sistem.cadangan(), pemicu = ENV.sistem.pemicu();
   return ok_({
     hari: hari, dari: dari, sampai: kini, ada_data: tot.n > 0,
     permintaan: tot.n, pengguna: Object.keys(users).length,
     buka: { n: baca[0], rata_dtk: dtk(baca[1], baca[0]) }, simpan: { n: tulis[0], rata_dtk: dtk(tulis[1], tulis[0]) },
     gagal: { n: tot.gagal, persen: tot.n ? Math.round(tot.gagal / tot.n * 1000) / 10 : 0 }, coba_ulang: tot.ulang,
-    per_jam: perJam, jam_ramai: ramai ? ramai.jam : null, lambat: lambat,
-    versi: { server: VERSI_SIGMA, pengguna_lama: versiLama },
+    per_jam: perJam, jam_ramai: ramai ? ramai.jam : null, lambat: lambat, berat: berat,
+    versi: { server: VERSI_SIGMA, pengguna_lama: lamaUid.length, nama_lama: namaLama, sejak: sejak },
     cadangan: { terakhir: cad ? cad.terakhir : null, jumlah: cad ? cad.jumlah : null, gagal: (function () { var b = jsonAman_(ENV.props.get('BACKUP_TERAKHIR')); return b && b.ok === 0 ? b : null; })(), pemicu: pemicu ? pemicu.indexOf('backupMingguan') >= 0 : null },
     kuota_email: ENV.sistem.kuotaEmail(),
     kapasitas: jsonAman_(ENV.props.get('KAPASITAS_TERAKHIR')),

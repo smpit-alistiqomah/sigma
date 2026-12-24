@@ -152,17 +152,27 @@ const LABEL_AKSI = {
   'laporan.buat': 'Membuat Laporan Perkembangan (PDF)', 'laporan.kirim': 'Kirim laporan ke orang tua', 'perwalian.data': 'Membuka Rekap Perwalian',
   'agenda.data': 'Membuka Agenda Kelas', 'agenda.rekap': 'Rekap Agenda Kelas', 'arsip.cari': 'Membuka Arsip', 'guru.list': 'Membuka Kelola Guru',
   'siswa.impor': 'Impor data siswa', 'log.list': 'Membuka Jejak Audit', 'pengajuan.list': 'Membuka Pengajuan Nilai', 'pengaturan.simpan': 'Simpan Pengaturan Sekolah',
-  'pengingat.jurnal': 'Kartu pengingat jurnal', 'kelengkapan.data': 'Kartu Kelengkapan Data', 'kapasitas.data': 'Periksa kapasitas database', 'kesehatan.data': 'Membuka Kesehatan Aplikasi'
+  'pengingat.jurnal': 'Kartu pengingat jurnal', 'kelengkapan.data': 'Kartu Kelengkapan Data', 'kapasitas.data': 'Periksa kapasitas database', 'kesehatan.data': 'Membuka Kesehatan Aplikasi',
+  'kapasitas.rapikan': 'Merapikan kolom kosong', 'foto.simpan': 'Unggah foto profil', 'ttd.simpan': 'Unggah tanda tangan', 'rekap.ajukan': 'Ajukan perubahan nilai',
+  'bobot.ajukan': 'Ajukan perubahan bobot', 'pengajuan.proses': 'Proses pengajuan nilai', 'semester.ganti': 'Pergantian semester', 'siswa.naik': 'Kenaikan kelas'
 };
 const labelAksi = a => LABEL_AKSI[a] || a;
 const dtk = v => v === null || v === undefined ? '—' : Number(v).toFixed(1).replace('.', ',');
 // tingkat: ok (hijau) · waspada (kuning) · masalah (merah) · kosong (abu-abu)
 const KES_BADGE = { ok: 'b-success', waspada: 'b-warning', masalah: 'b-danger', kosong: 'b-gray' };
+const MIN_DATA_KES = 20;
+// Status satu langkah di tabel. Proses berat (PDF, email, unggah) dan pemeriksaan admin punya batas wajarnya sendiri.
+function statusLangkah(x) {
+  const b = x.jenis === 'perawatan' ? [3, 20, 40] : x.jenis === 'berat' ? [2, 10, 20] : [1, 2.5, 4], v = x.rata_dtk;
+  return v < b[0] ? ['Cepat', 'b-success'] : v < b[1] ? ['Normal', 'b-success'] : v < b[2] ? ['Perlu dipantau', 'b-warning'] : ['Lambat', 'b-danger'];
+}
 function nilaiKesehatan(d) {
   const tingkat = (v, a, b) => v === null || v === undefined ? 'kosong' : v < a ? 'ok' : v < b ? 'waspada' : 'masalah';
   const buka = d.buka.rata_dtk, simpan = d.simpan.rata_dtk;
-  const kBuka = { t: tingkat(buka, 3, 5), teks: buka === null ? 'Belum ada data' : buka < 1.5 ? 'Cepat' : buka < 3 ? 'Normal' : buka < 5 ? 'Agak lambat' : 'Lambat' };
-  const kSimpan = { t: tingkat(simpan, 4, 6), teks: simpan === null ? 'Belum ada data' : simpan < 2 ? 'Cepat' : simpan < 4 ? 'Normal' : simpan < 6 ? 'Agak lambat' : 'Lambat' };
+  // Rata-rata dari sedikit permintaan mudah tergeser satu-dua kejadian → belum dinilai
+  const kurang = x => x.rata_dtk !== null && x.rata_dtk !== undefined && (x.n || 0) < MIN_DATA_KES;
+  const kBuka = kurang(d.buka) ? { t: 'kosong', teks: 'Data belum cukup' } : { t: tingkat(buka, 3, 5), teks: buka === null ? 'Belum ada data' : buka < 1.5 ? 'Cepat' : buka < 3 ? 'Normal' : buka < 5 ? 'Agak lambat' : 'Lambat' };
+  const kSimpan = kurang(d.simpan) ? { t: 'kosong', teks: 'Data belum cukup' } : { t: tingkat(simpan, 4, 6), teks: simpan === null ? 'Belum ada data' : simpan < 2 ? 'Cepat' : simpan < 4 ? 'Normal' : simpan < 6 ? 'Agak lambat' : 'Lambat' };
   const kGagal = d.permintaan ? { t: tingkat(d.gagal.persen, 2, 5), teks: d.gagal.persen < 2 ? 'Aman' : d.gagal.persen < 5 ? 'Perlu dipantau' : 'Bermasalah' } : { t: 'kosong', teks: 'Belum ada data' };
   const q = d.kuota_email;
   const kEmail = q === null || q === undefined ? { t: 'kosong', teks: 'Tidak terbaca' } : q >= 20 ? { t: 'ok', teks: 'Cukup' } : q > 0 ? { t: 'waspada', teks: 'Menipis' } : { t: 'masalah', teks: 'Habis' };
@@ -170,7 +180,10 @@ function nilaiKesehatan(d) {
   // versi
   const vWeb = VERSI_WEB, vSrv = d.versi && d.versi.server;
   if (vSrv !== vWeb) info.push({ ikon: 'refresh-cw', chip: 'chip-rose', judul: 'Versi server & web', t: 'masalah', label: 'Berbeda', teks: `Server ${esc(vSrv || 'versi lama')}, web ${vWeb}. Pasang ulang bagian yang tertinggal (lihat panduan pembaruan).` });
-  else if (d.versi.pengguna_lama) info.push({ ikon: 'refresh-cw', chip: 'chip-amber', judul: 'Versi server & web', t: 'waspada', label: 'Sebagian lama', teks: `${d.versi.pengguna_lama} pengguna masih memakai tampilan lama. Minta mereka menekan Ctrl+Shift+R di laptop, atau menutup lalu membuka ulang SIGMA di HP.` });
+  else if (d.versi.pengguna_lama) {
+    const nm = d.versi.nama_lama || [], siapa = nm.length ? `<b>${nm.map(esc).join(', ')}</b>${d.versi.pengguna_lama > nm.length ? ` dan ${d.versi.pengguna_lama - nm.length} lainnya` : ''}` : `${d.versi.pengguna_lama} pengguna`;
+    info.push({ ikon: 'refresh-cw', chip: 'chip-amber', judul: 'Versi server & web', t: 'waspada', label: 'Sebagian lama', teks: `${siapa} masih memakai tampilan lama setelah pembaruan. Minta ${nm.length === 1 && d.versi.pengguna_lama === 1 ? 'beliau' : 'mereka'} menekan Ctrl+Shift+R di laptop, atau menutup lalu membuka ulang SIGMA di HP.` });
+  }
   else info.push({ ikon: 'refresh-cw', chip: 'chip-lime', judul: 'Versi server & web', t: 'ok', label: 'Cocok', teks: `Keduanya versi ${vWeb}.` });
   // cadangan
   const c = d.cadangan || {}, umur = c.terakhir ? Math.round((parseTgl(S.today) - parseTgl(c.terakhir.slice(0, 10))) / 864e5) : null;
@@ -231,6 +244,8 @@ PAGES.kesehatan = {
       + (n.masalah.length ? `Perlu ditangani: ${daftar(n.masalah)}.` : n.waspada.length ? `Perlu dipantau: ${daftar(n.waspada)}.` : 'Tidak ada yang perlu ditangani.');
     const satuan = s => ` <small class="kes-satuan">${s}</small>`;
     const maksDtk = Math.max(5, ...d.per_jam.map(j => j.rata_dtk || 0));
+    const berat = d.berat || [];
+    const barisLangkah = x => { const t = statusLangkah(x); return `<tr><td class="b">${esc(labelAksi(x.aksi))}</td><td class="n tnum" data-l="Rata-rata">${dtk(x.rata_dtk)} dtk</td><td class="n tnum" data-l="Terlama">${dtk(x.maks_dtk)} dtk</td><td class="n tnum" data-l="Dipakai">${x.n.toLocaleString('id-ID')}×</td><td><span class="badge ${t[1]}">${t[0]}</span></td></tr>`; };
     el.innerHTML = `
       <div class="card kes-status kes-${status.t}"><span class="chipic lg ${status.chip}">${ic(status.ikon)}</span>
         <div class="grow"><h3 class="card-title">${status.judul}</h3><p class="card-sub">${kalimat}</p></div><span class="badge ${KES_BADGE[status.t]}">${status.badge}</span></div>
@@ -248,11 +263,12 @@ PAGES.kesehatan = {
         <div class="card"><div class="card-head"><div><h3 class="card-title">Yang perlu diketahui</h3><p class="card-sub">Hal di belakang layar yang menjaga data tetap aman.</p></div></div>
           <div class="kes-info">${n.info.map(x => `<div class="kes-item"><span class="chipic sm ${x.chip}">${ic(x.ikon)}</span><div class="grow"><b>${x.judul}</b><div class="muted">${x.teks}</div></div><span class="badge ${KES_BADGE[x.t]}">${x.label}</span></div>`).join('')}</div></div>
       </div>
-      <div class="card mt"><div class="card-head sep"><div><h3 class="card-title">Langkah paling lambat</h3><p class="card-sub">Lima langkah dengan waktu tunggu terlama. Tidak menampilkan nama guru.</p></div></div>
-        ${d.lambat.length ? `<div class="table-wrap"><table class="tbl kes-lambat"><thead><tr><th>Langkah</th><th class="n">Rata-rata</th><th class="n">Terlama</th><th class="n">Dipakai</th><th>Status</th></tr></thead><tbody>
-          ${d.lambat.map(x => { const t = x.rata_dtk < 1 ? ['Cepat', 'b-success'] : x.rata_dtk < 2.5 ? ['Normal', 'b-success'] : x.rata_dtk < 4 ? ['Perlu dipantau', 'b-warning'] : ['Lambat', 'b-danger']; return `<tr><td class="b">${esc(labelAksi(x.aksi))}</td><td class="n tnum" data-l="Rata-rata">${dtk(x.rata_dtk)} dtk</td><td class="n tnum" data-l="Terlama">${dtk(x.maks_dtk)} dtk</td><td class="n tnum" data-l="Dipakai">${x.n.toLocaleString('id-ID')}×</td><td><span class="badge ${t[1]}">${t[0]}</span></td></tr>`; }).join('')}
+      <div class="card mt"><div class="card-head sep"><div><h3 class="card-title">Langkah paling lambat</h3><p class="card-sub">Lima langkah guru sehari-hari dengan waktu tunggu terlama. Tidak menampilkan nama guru.</p></div></div>
+        ${d.lambat.length || berat.length ? `<div class="table-wrap"><table class="tbl kes-lambat"><thead><tr><th>Langkah</th><th class="n">Rata-rata</th><th class="n">Terlama</th><th class="n">Dipakai</th><th>Status</th></tr></thead><tbody>
+          ${d.lambat.length ? d.lambat.map(barisLangkah).join('') : `<tr class="kes-kosong"><td colspan="5" class="muted">Belum ada langkah guru yang dipakai 3 kali atau lebih.</td></tr>`}
+          ${berat.length ? `<tr class="kes-grup"><td colspan="5"><b>Proses berat dan pemeriksaan admin</b><span class="muted"> · membuat PDF, mengirim email, mengunggah gambar, atau memeriksa seluruh database. Wajar lebih lama dan tidak dihitung ke rata-rata di atas.</span></td></tr>${berat.map(barisLangkah).join('')}` : ''}
           </tbody></table></div>` : empty({ icon: 'gauge', chip: 'chip-gray', title: 'Belum ada data', text: 'Daftar ini terisi setelah guru memakai SIGMA versi ini.' })}
-        <p class="muted" style="font-size:12.5px;margin:14px 0 0">Diukur di perangkat setiap pengguna lalu dikirim ringkas di latar belakang, tanpa menambah waktu tunggu. Yang dicatat hanya lamanya, bukan isi data. Diperiksa ${esc(waktuPendek(d.diperiksa_pada))}.</p>
+        <p class="muted" style="font-size:12.5px;margin:14px 0 0">Diukur di perangkat setiap pengguna lalu dikirim ringkas di latar belakang, tanpa menambah waktu tunggu. Yang dicatat hanya lamanya, bukan isi data. Rata-rata di bagian atas belum dinilai sebelum ada ${MIN_DATA_KES} permintaan. Diperiksa ${esc(waktuPendek(d.diperiksa_pada))}.</p>
       </div>`;
     if (d.ada_data) {
       const nilai = d.per_jam.map(j => j.rata_dtk);

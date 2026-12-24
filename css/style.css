@@ -1293,3 +1293,13 @@ a.note.sistem-awas u { white-space: nowrap; }
 .pf-foto-aksi { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 4px 0 6px; }
 .pf-foto-aksi label { cursor: pointer; }
 .pf-foto-ket { font-size: 12.5px; color: var(--text-2); margin: 0 0 12px; }
+
+/* Kesehatan Aplikasi — pemisah "Proses berat dan pemeriksaan admin" di tabel Langkah paling lambat */
+.tbl.kes-lambat tr.kes-grup td { background: var(--surface-2); padding: 10px 14px; font-size: 12.5px; line-height: 1.5; white-space: normal; }
+.tbl.kes-lambat tr.kes-grup td b { color: var(--text); font-weight: 600; }
+.tbl.kes-lambat tr.kes-kosong td { font-size: 13px; padding: 12px 14px; }
+@media (max-width: 560px) {
+  .tbl.kes-lambat tr.kes-grup, .tbl.kes-lambat tr.kes-kosong { display: block; padding: 0; }
+  .tbl.kes-lambat tr.kes-grup td { background: var(--surface-2) !important; padding: 10px 12px; margin-top: 6px; border-radius: 10px; }
+  .tbl.kes-lambat tr.kes-kosong td { padding: 12px 0; }
+}
