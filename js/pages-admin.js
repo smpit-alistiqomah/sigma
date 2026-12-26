@@ -63,7 +63,7 @@ PAGES.dashboard = {
     const hadirTag = k.kehadiran === null ? '' : k.kehadiran >= 95 ? 'Sangat Baik' : k.kehadiran >= 90 ? 'Baik' : 'Perlu Perhatian';
     $('#d-body').innerHTML = `
       ${peringatanSistemHtml(d)}
-      ${d.reset.length || d.baru.length ? `<div class="grid g-2 mb">${d.reset.length ? `<a class="note warn" href="#/guru" style="text-decoration:none">${ic('key-round', 'ic-sm')}<span><b>${d.reset.length} guru meminta reset kata sandi:</b> ${esc(d.reset.map(x => x.nama).join(', '))}. Buka Kelola Guru untuk membuat kata sandi sementara.</span></a>` : ''}${d.baru.length ? `<a class="note ok" href="#/guru" style="text-decoration:none">${ic('user-plus', 'ic-sm')}<span><b>${d.baru.length} pendaftar baru:</b> ${esc(d.baru.map(x => x.nama).join(', '))}. Tinjau dan nonaktifkan bila tidak dikenal.</span></a>` : ''}</div>` : ''}
+      ${d.reset.length || d.baru.length ? `<div class="catatan-tumpuk mb">${d.reset.length ? catatanAkun('warn', 'key-round', d.reset.length + ' guru meminta reset kata sandi', 'Buka Kelola Guru untuk membuat kata sandi sementara.', d.reset) : ''}${d.baru.length ? catatanAkun('ok', 'user-plus', d.baru.length + ' pendaftar baru menunggu ditinjau', 'Pastikan semuanya guru sekolah ini. Nonaktifkan akun yang tidak dikenal.', d.baru) : ''}</div>` : ''}
       <div class="grid g-4">
         ${kpi({ alt: 1, label: 'Guru Aktif', value: k.guru_aktif, icon: 'users', chip: 'chip-lime', tag: 'Aktif', tagClass: 'b-success', href: '#/guru' })}
         ${kpi({ alt: 1, label: 'Belum Isi Jurnal Hari Ini', value: d.hari_sekolah ? k.belum_jurnal : '—', icon: 'calendar-x', chip: 'chip-amber', tag: d.hari_sekolah ? (k.belum_jurnal ? 'Perlu Diingatkan' : 'Lengkap') : 'Libur', tagClass: k.belum_jurnal ? 'b-warning' : 'b-success' })}
@@ -301,8 +301,8 @@ PAGES.guru = {
     const jst = { jadwal: g.jadwal.map(j => ({ hari: String(j.hari), jam_ke: j.jam_ke, kelas_id: j.kelas_id, mapel_id: j.mapel_id })), kelas: [], mapel: [], jp: S.boot.jam_pelajaran };
     drawer({
       eyebrow: 'Penugasan', title: g.nama, wide: true, sub: 'Mapel, kelas, dan jadwal mengajar pada tahun ajaran aktif.',
-      body: `<div class="lbl" style="margin-bottom:10px">Mata Pelajaran</div><div class="chips" id="pg-m">${S.boot.mapel.map(m => `<button class="chip ${st.mapel.includes(m.mapel_id) ? 'on' : ''}" data-id="${m.mapel_id}">${esc(m.nama_mapel)}</button>`).join('')}</div>
-        <div class="lbl" style="margin:20px 0 10px">Kelas</div><div class="chips" id="pg-k">${S.boot.kelas.slice().sort(urutKelas).map(k => `<button class="chip dark ${st.kelas.includes(k.kelas_id) ? 'on' : ''}" data-id="${k.kelas_id}">${esc(k.nama_kelas)}</button>`).join('')}</div>
+      body: `<div class="lbl" style="margin-bottom:10px">Mata Pelajaran</div><div class="chips rapi" id="pg-m">${S.boot.mapel.map(m => `<button class="chip ${st.mapel.includes(m.mapel_id) ? 'on' : ''}" data-id="${m.mapel_id}">${esc(m.nama_mapel)}</button>`).join('')}</div>
+        <div class="lbl" style="margin:20px 0 10px">Kelas</div><div class="chips rapi kelas" id="pg-k">${S.boot.kelas.slice().sort(urutKelas).map(k => `<button class="chip dark ${st.kelas.includes(k.kelas_id) ? 'on' : ''}" data-id="${k.kelas_id}">${esc(k.nama_kelas)}</button>`).join('')}</div>
         <div class="lbl" style="margin:22px 0 10px">Jadwal Mengajar</div><div id="pg-j"></div>`,
       foot: `<button class="btn btn-outline" data-x2>Batal</button><button class="btn btn-primary" id="pg-ok">${ic('save', 'ic-sm')} Simpan</button>`,
       onOpen: (el, close) => {
@@ -443,6 +443,14 @@ PAGES.siswa = {
   }
 };
 
+// Catatan akun guru di Dashboard: judul, keterangan, lalu nama-nama dalam kisi rapi (paling banyak 12, sisanya diringkas)
+function catatanAkun(jenis, ikon, judul, ket, list) {
+  const tampil = list.slice(0, 12), sisa = list.length - tampil.length;
+  return `<div class="note ${jenis} catatan-akun">${ic(ikon, 'ic-sm')}<div class="grow">
+    <div class="ca-head"><div><b>${esc(judul)}</b><p>${esc(ket)}</p></div><a class="btn btn-outline btn-sm" href="#/guru">Tinjau di Kelola Guru</a></div>
+    <ul class="ca-nama">${tampil.map(x => `<li>${esc(x.nama)}</li>`).join('')}${sisa > 0 ? `<li class="lebih">dan ${sisa} lainnya</li>` : ''}</ul></div></div>`;
+}
+
 // ---------------------------------------------------------------- DATA MASTER
 PAGES.master = {
   title: 'Data Master',
@@ -450,11 +458,10 @@ PAGES.master = {
     const st = this.st = { tab: p.get('tab') || 'kelas', edit: null, fMapel: (S.boot.mapel[0] || {}).mapel_id, fTingkat: '7' };
     v.innerHTML = `
       <div class="page-head"><div><div class="crumb">Pengaturan Sekolah ${ic('chevron-right', 'ic-xs')} <b>Data Master</b></div><h1 class="page-title">Data Master Sekolah</h1><p class="page-sub">Kelola struktur kelas, mata pelajaran, materi pembelajaran, serta tahun ajaran aktif.</p></div><button class="btn btn-primary" id="m-add">${ic('plus', 'ic-sm')} Tambah</button></div>
-      <div class="grid" style="grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);align-items:start" id="m-grid">
-        <div><div class="card mb" style="padding:8px"><div class="seg light" style="border:0;background:transparent;flex-wrap:wrap" id="m-tabs">${[['kelas', 'Kelas & Wali Kelas'], ['mapel', 'Mapel & KKM'], ['materi', 'Materi / Bab'], ['ta', 'Tahun Ajaran & Hari Libur']].map(t => `<button data-t="${t[0]}">${t[1]}</button>`).join('')}</div></div><div id="m-main"></div></div>
+      <div class="grid master-grid" id="m-grid">
+        <div><div class="card mb" style="padding:8px"><div class="seg light master-tabs" id="m-tabs">${[['kelas', 'Kelas & Wali Kelas'], ['mapel', 'Mapel & KKM'], ['materi', 'Materi / Bab'], ['ta', 'Tahun Ajaran & Hari Libur']].map(t => `<button data-t="${t[0]}">${t[1]}</button>`).join('')}</div></div><div id="m-main"></div></div>
         <aside class="editor-panel" id="m-ed"></aside>
       </div>`;
-    if (window.innerWidth < 1100) $('#m-grid').style.gridTemplateColumns = 'minmax(0, 1fr)';   // minmax: tabel lebar menggulir di dalam kartu, halaman tidak ikut melebar
     $$('#m-tabs button').forEach(b => b.onclick = () => { st.tab = b.dataset.t; st.edit = null; this.gambar(); });
     $('#m-add').onclick = () => { st.edit = {}; this.editor(); $('#m-ed').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     this.gambar();
@@ -473,7 +480,7 @@ PAGES.master = {
     if (st.tab === 'kelas') {
       const list = S.boot.kelas.slice().sort(urutKelas);
       h = `<div class="card"><div class="card-head"><div><h3 class="card-title">Daftar Kelas</h3><p class="card-sub">Tetapkan wali kelas agar rekap perwalian aktif.</p></div><span class="muted">${list.length} kelas</span></div><div class="table-wrap"><table class="tbl"><thead><tr><th>Kelas</th><th class="n">Tingkat</th><th>Wali Kelas</th><th class="n">Siswa Aktif</th><th class="n">Aksi</th></tr></thead><tbody>
-        ${list.map(k => `<tr><td class="b">${esc(k.nama_kelas)}</td><td class="n">${k.tingkat}</td><td>${k.wali_user_id ? esc((S.boot.users.find(u => u.user_id === k.wali_user_id) || {}).nama || '-') : '<span class="warning-text">Belum ditetapkan</span>'}</td><td class="n">${siswaKelas(k.kelas_id).length}</td><td class="n nowrap">${tombol(k.kelas_id, 'kelas')}</td></tr>`).join('')}</tbody></table></div></div>`;
+        ${list.map(k => `<tr><td class="b nowrap">${esc(k.nama_kelas)}</td><td class="n">${k.tingkat}</td><td>${k.wali_user_id ? esc((S.boot.users.find(u => u.user_id === k.wali_user_id) || {}).nama || '-') : '<span class="badge b-warning nowrap">Belum ditetapkan</span>'}</td><td class="n">${siswaKelas(k.kelas_id).length}</td><td class="n nowrap">${tombol(k.kelas_id, 'kelas')}</td></tr>`).join('')}</tbody></table></div></div>`;
     } else if (st.tab === 'mapel') {
       const list = S.boot.mapel;
       h = `<div class="card"><div class="card-head"><div><h3 class="card-title">Mata Pelajaran &amp; KKM</h3><p class="card-sub">KKM dipakai untuk status tuntas dan batas nilai remedial.</p></div></div><div class="table-wrap"><table class="tbl"><thead><tr><th class="n">Urutan</th><th>Mata Pelajaran</th><th class="n">KKM</th><th class="n">Materi</th><th class="n">Aksi</th></tr></thead><tbody>
@@ -498,7 +505,7 @@ PAGES.master = {
           ${libur.length ? libur.map(l => `<div class="list-row"><span class="chipic sm chip-rose">${ic('calendar-x', 'ic-sm')}</span><div class="grow"><b>${hariTanggal(l.tanggal)}</b><small>${esc(l.keterangan)}</small></div><button class="btn btn-ghost btn-icon sm" data-lb="${l.libur_id}">${ic('trash-2', 'ic-sm')}</button></div>`).join('') : '<div class="muted">Belum ada hari libur.</div>'}</div>`;
     }
     $('#m-main').innerHTML = h;
-    $$('#m-main [data-ed]').forEach(b => b.onclick = () => { const id = b.dataset.ed; st.edit = st.tab === 'kelas' ? S.boot.kelas.find(x => x.kelas_id === id) : st.tab === 'mapel' ? S.boot.mapel.find(x => x.mapel_id === id) : st.tab === 'materi' ? S.boot.materi.find(x => x.materi_id === id) : S.boot.ta_list.find(x => x.ta_id === id); this.editor(); if (window.innerWidth < 1100) $('#m-ed').scrollIntoView({ behavior: 'smooth' }); });
+    $$('#m-main [data-ed]').forEach(b => b.onclick = () => { const id = b.dataset.ed; st.edit = st.tab === 'kelas' ? S.boot.kelas.find(x => x.kelas_id === id) : st.tab === 'mapel' ? S.boot.mapel.find(x => x.mapel_id === id) : st.tab === 'materi' ? S.boot.materi.find(x => x.materi_id === id) : S.boot.ta_list.find(x => x.ta_id === id); this.editor(); if (window.innerWidth < 1280) $('#m-ed').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     $$('#m-main [data-del]').forEach(b => b.onclick = async () => { if (!(await confirmDialog({ title: 'Hapus data ini?', icon: 'trash-2', chip: 'chip-rose', text: 'Data yang sudah dipakai di penilaian tidak bisa dihapus.', ok: 'Hapus', okCls: 'btn-danger' }))) return; const k = b.dataset.kind, r = await api(k + '.hapus', { [k + '_id']: b.dataset.del }); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { await App.muatUlang(); this.gambar(); } });
     const mm = $('#mt-m'); if (mm) { mm.onchange = () => { st.fMapel = mm.value; this.gambar(); }; $('#mt-t').onchange = e => { st.fTingkat = e.target.value; this.gambar(); }; $('#mt-s').onchange = e => { st.fSem = e.target.value; this.gambar(); }; }
     const la = $('#lb-add'); if (la) la.onclick = async e => { const b = e.currentTarget; setBusy(b, true); const r = await api('libur.simpan', { tanggal: $('#lb-t').value, keterangan: $('#lb-k').value }); setBusy(b, false); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { await App.muatUlang(); this.gambar(); } };
@@ -738,7 +745,7 @@ function aturanBaruHtml(s, ta) {
       <div class="field"><label>Mulai berlaku</label><select class="select" data-k="aturan_baru_mulai">${opts([{ v: '', l: 'Tidak dipakai (aturan lama)' }].concat(sem.map(x => ({ v: x, l: 'Semester ' + x.split(' ')[1] + ' ' + x.split(' ')[0] }))), 'v', 'l', s.aturan_baru_mulai || '')}</select><span class="hint">Semester sebelumnya tetap memakai aturan lama. Selama masa uji coba, guru bisa melihat hasilnya lewat <b>Pratinjau aturan</b> di Nilai Akhir Rapor tanpa mengubah nilai.</span></div>
       ${baris('bobot_akademik', 'Bobot mapel akademik (%)')}
       ${baris('bobot_praktik', 'Bobot mapel praktik (%)')}</div>
-      <div class="form-grid"><div class="field"><label>Mapel praktik</label><div class="chips" id="pg-praktik">${(S.boot.mapel || []).map(m => `<button type="button" class="chip ${praktikAktif(s, m) ? 'on' : ''}" data-m="${m.mapel_id}">${esc(m.nama_mapel)}</button>`).join('')}</div><span class="hint" id="pg-praktik-h">${s.mapel_praktik ? 'Mapel yang dipilih memakai bobot praktik; lainnya memakai bobot akademik.' : 'Dipilih otomatis dari nama mapel (PJOK, Seni Budaya, Prakarya). Ketuk untuk mengubah.'}</span></div>
+      <div class="form-grid"><div class="field"><label>Mapel praktik</label><div class="chips rapi" id="pg-praktik">${(S.boot.mapel || []).map(m => `<button type="button" class="chip ${praktikAktif(s, m) ? 'on' : ''}" data-m="${m.mapel_id}">${esc(m.nama_mapel)}</button>`).join('')}</div><span class="hint" id="pg-praktik-h">${s.mapel_praktik ? 'Mapel yang dipilih memakai bobot praktik; lainnya memakai bobot akademik.' : 'Dipilih otomatis dari nama mapel (PJOK, Seni Budaya, Prakarya). Ketuk untuk mengubah.'}</span></div>
         <div class="note info">${ic('info', 'ic-sm')}<span>Saat aturan ini berlaku: guru tidak lagi mengatur atau memfinalisasi bobot. Nilai rapor hasil tugas perbaikan tetap tepat di batas bawah. Bila nilai perbaikan ≥ KKM ditandai <b>tuntas setelah perbaikan</b>, bila di bawah KKM ditandai <b>pendampingan lanjutan</b>. Predikatnya paling tinggi C dan deskripsinya mengikuti capaian sebenarnya. Tidak ada peringkat siswa.</span></div></div></div></div>`;
 }
 function pasangAturanBaru(s, tanda) {

@@ -169,7 +169,7 @@ const Auth = {
           <section class="reg-sec" id="sec2">
             <div class="reg-sec-head"><div><h3>Langkah 2: Mapel &amp; Kelas</h3><p>Pilih mata pelajaran yang diampu dan kelas yang diajar.</p></div><span data-badge="2"></span></div>
             <div class="lbl" style="margin-bottom:10px">Mata Pelajaran (bisa lebih dari satu)</div>
-            <div class="chips" id="r-mapel">${info.mapel.map(m => `<button type="button" class="chip" data-id="${m.mapel_id}">${esc(m.nama_mapel)}</button>`).join('')}</div>
+            <div class="chips rapi" id="r-mapel">${info.mapel.map(m => `<button type="button" class="chip" data-id="${m.mapel_id}">${esc(m.nama_mapel)}</button>`).join('')}</div>
             <div class="lbl" style="margin:22px 0 10px">Kelas yang Diajar</div>
             <div class="kelas-grid" id="r-kelas">${info.kelas.map(k => `<button type="button" class="chip" data-id="${k.kelas_id}">${esc(k.nama_kelas)}</button>`).join('')}</div>
           </section>
